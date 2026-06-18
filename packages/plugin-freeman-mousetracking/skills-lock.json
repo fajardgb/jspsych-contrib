@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "skills": {
+    "jspsych-plugin-builder": {
+      "source": "jspsych/skills",
+      "sourceType": "github",
+      "skillPath": "skills/jspsych-plugin-builder/SKILL.md",
+      "computedHash": "b91d47c58e7479ba3d4cf4a232bb319217e17ad6a18292dafbbca9d0eef38b94"
+    },
+    "jspsych-timeline-builder": {
+      "source": "jspsych/skills",
+      "sourceType": "github",
+      "skillPath": "skills/jspsych-timeline-builder/SKILL.md",
+      "computedHash": "74598e6390a62ff0a752bdbb75d2a5f4c85e228523bde0787a7e675a40bdcb0a"
+    }
+  }
+}

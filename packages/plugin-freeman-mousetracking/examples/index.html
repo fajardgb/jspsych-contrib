@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>jsPsychFreemanMousetracking Example</title>
+    <script src="https://unpkg.com/jspsych"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-html-button-response"></script>
+    <!-- Once this plugin package is published, you can load it from a CDN instead:
+<script src="https://unpkg.com/@jspsych-contrib/plugin-freeman-mousetracking"></script> -->
+    <script src="../dist/index.browser.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/jspsych/css/jspsych.css" />
+  </head>
+
+  <body></body>
+  <script>
+    const jsPsych = initJsPsych({
+      on_finish: function () {
+        jsPsych.data.displayData();
+      },
+    });
+
+    const stimuli = [
+      { image: "stims/cat1.png", correct: "Cat" },
+      { image: "stims/cat2.png", correct: "Cat" },
+      { image: "stims/cat3.png", correct: "Cat" },
+      { image: "stims/dog1.jpg", correct: "Dog" },
+      { image: "stims/dog2.png", correct: "Dog" },
+      { image: "stims/dog3.png", correct: "Dog" },
+    ];
+
+    const trial = {
+      type: jsPsychFreemanMousetracking,
+      stimulus: () =>
+        `<img src='${jsPsych.evaluateTimelineVariable("image")}' style='width:300px;height:300px;object-fit:cover;border-radius:4px;'>`,
+      choices: ["Cat", "Dog"],
+      correct_choice: jsPsych.timelineVariable("correct"),
+      randomize_choice_order: false,
+      stimulus_onset: 0,
+      prompt: "<strong>Cat or Dog?</strong>",
+      canvas_size: [800, 600],
+      canvas_background_color: "white",
+      response_deadline: 5000,
+      response_deadline_message:
+        "<p style='color:red;font-size:20px;'>Too slow! Please respond more quickly next time.</p>",
+      show_warning: true,
+      warning_duration: 2000,
+      resample_trajectories: true,
+      resample_steps: 101,
+      compute_md: true,
+      compute_auc: true,
+      compute_x_flips: true,
+      compute_initiation_time: true,
+    };
+
+    const instructions = {
+      type: jsPsychHtmlButtonResponse,
+      stimulus: `
+        <div style="max-width:600px; margin:0 auto; text-align:left; font-size:16px; line-height:1.6;">
+          <h2 style="text-align:center;">Cat or Dog?</h2>
+          <p>On each trial, you will see a picture of an animal appear at the bottom of the screen.</p>
+          <p>Your task is to move the mouse toward the correct label — <strong>Cat</strong> or <strong>Dog</strong> — in the upper corners of the screen as quickly and accurately as possible.</p>
+          <p>To begin each trial, click the <strong>Start</strong> button at the bottom center of the screen. The picture will appear immediately — start moving the mouse right away!</p>
+          <p style="text-align:center; margin-top:24px;"><em>Try to respond within 5 seconds.</em></p>
+        </div>
+      `,
+      choices: ["Begin"],
+    };
+
+    jsPsych.run([
+      instructions,
+      {
+        timeline: [trial],
+        timeline_variables: stimuli,
+        randomize_order: true,
+      },
+    ]);
+  </script>
+</html>
