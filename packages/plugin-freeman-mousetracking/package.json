@@ -1,7 +1,7 @@
 {
   "name": "@jspsych-contrib/plugin-freeman-mousetracking",
   "version": "0.0.1",
-  "description": "Mousetracking task a la Freeman & Ambady, 2010, Behavior Research Methods",
+  "description": "A two-choice mouse-tracking task following Freeman & Ambady (2010) that records cursor trajectories and computes MD, AUC, flips and initiation time.",
   "type": "module",
   "main": "dist/index.cjs",
   "exports": {
@@ -25,7 +25,7 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/jspsych/jspsych-contrib.git",
-    "directory": "packages"
+    "directory": "packages/plugin-freeman-mousetracking"
   },
   "keywords": [
     "jsPsych"
@@ -38,7 +38,7 @@
   "bugs": {
     "url": "https://github.com/jspsych/jspsych-contrib/issues"
   },
-  "homepage": "https://github.com/jspsych/jspsych-contrib/packages/plugin-freeman-mousetracking/README.md",
+  "homepage": "https://github.com/jspsych/jspsych-contrib/tree/main/packages/plugin-freeman-mousetracking#readme",
   "dependencies": {
     "jspsych": "^8.0.0",
     "@citation-js/core": "^0.7.14",

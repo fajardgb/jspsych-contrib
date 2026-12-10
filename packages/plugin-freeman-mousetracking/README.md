@@ -28,7 +28,7 @@ import FreemanMousetracking from "@jspsych-contrib/plugin-freeman-mousetracking"
 
 ## Documentation
 
-See [documentation](https://github.com/jspsych/jspsych-contrib/packages/plugin-freeman-mousetracking/README.md)
+See [documentation](https://github.com/jspsych/jspsych-contrib/blob/main/packages/plugin-freeman-mousetracking/docs/plugin-freeman-mousetracking.md)
 
 ## Author / Citation
 

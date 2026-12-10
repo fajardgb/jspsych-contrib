@@ -34,10 +34,16 @@ const pointerDown = (el: Element, pointerType: string) => {
 };
 
 const els = (displayElement: HTMLElement) => ({
-  container: displayElement.querySelector<HTMLElement>("#jspsych-fmt-container")!,
-  startBtn: displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!,
-  leftBtn: displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!,
-  rightBtn: displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-right-btn")!,
+  container: displayElement.querySelector<HTMLElement>("#jspsych-freeman-mousetracking-container")!,
+  startBtn: displayElement.querySelector<HTMLButtonElement>(
+    "#jspsych-freeman-mousetracking-start-btn"
+  )!,
+  leftBtn: displayElement.querySelector<HTMLButtonElement>(
+    "#jspsych-freeman-mousetracking-left-btn"
+  )!,
+  rightBtn: displayElement.querySelector<HTMLButtonElement>(
+    "#jspsych-freeman-mousetracking-right-btn"
+  )!,
 });
 
 const base = () => ({
@@ -58,10 +64,10 @@ describe("plugin-freeman-mousetracking", () => {
   describe("Rendering", () => {
     it("renders container and all three buttons", async () => {
       const { getHTML } = await startTimeline([base()]);
-      expect(getHTML()).toContain('id="jspsych-fmt-container"');
-      expect(getHTML()).toContain('id="jspsych-fmt-start-btn"');
-      expect(getHTML()).toContain('id="jspsych-fmt-left-btn"');
-      expect(getHTML()).toContain('id="jspsych-fmt-right-btn"');
+      expect(getHTML()).toContain('id="jspsych-freeman-mousetracking-container"');
+      expect(getHTML()).toContain('id="jspsych-freeman-mousetracking-start-btn"');
+      expect(getHTML()).toContain('id="jspsych-freeman-mousetracking-left-btn"');
+      expect(getHTML()).toContain('id="jspsych-freeman-mousetracking-right-btn"');
     });
 
     it("renders choice text in left and right buttons", async () => {
@@ -77,13 +83,17 @@ describe("plugin-freeman-mousetracking", () => {
 
     it("does not render prompt element when prompt is empty", async () => {
       const { getHTML } = await startTimeline([{ ...base(), prompt: "" }]);
-      expect(getHTML()).not.toContain('id="jspsych-fmt-prompt"');
+      expect(getHTML()).not.toContain('id="jspsych-freeman-mousetracking-prompt"');
     });
 
     it("response buttons are disabled before start is clicked", async () => {
       const { displayElement } = await startTimeline([base()]);
-      const left = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!;
-      const right = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-right-btn")!;
+      const left = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-left-btn"
+      )!;
+      const right = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-right-btn"
+      )!;
       expect(left.disabled).toBe(true);
       expect(right.disabled).toBe(true);
     });
@@ -99,8 +109,12 @@ describe("plugin-freeman-mousetracking", () => {
   describe("Start button and stimulus onset", () => {
     it("hides start button and shows stimulus immediately on click when stimulus_onset is 0", async () => {
       const { displayElement } = await startTimeline([base()]);
-      const startBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!;
-      const stimDiv = displayElement.querySelector<HTMLElement>("#jspsych-fmt-stimulus")!;
+      const startBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-start-btn"
+      )!;
+      const stimDiv = displayElement.querySelector<HTMLElement>(
+        "#jspsych-freeman-mousetracking-stimulus"
+      )!;
 
       expect(stimDiv.style.display).toBe("none");
       clickAt(startBtn, START.x, START.y);
@@ -110,8 +124,12 @@ describe("plugin-freeman-mousetracking", () => {
 
     it("response buttons become enabled immediately when stimulus_onset is 0", async () => {
       const { displayElement } = await startTimeline([base()]);
-      const startBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!;
-      const left = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!;
+      const startBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-start-btn"
+      )!;
+      const left = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-left-btn"
+      )!;
 
       clickAt(startBtn, START.x, START.y);
       expect(left.disabled).toBe(false);
@@ -119,9 +137,15 @@ describe("plugin-freeman-mousetracking", () => {
 
     it("stimulus and buttons remain hidden until stimulus_onset delay elapses", async () => {
       const { displayElement } = await startTimeline([{ ...base(), stimulus_onset: 500 }]);
-      const startBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!;
-      const stimDiv = displayElement.querySelector<HTMLElement>("#jspsych-fmt-stimulus")!;
-      const left = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!;
+      const startBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-start-btn"
+      )!;
+      const stimDiv = displayElement.querySelector<HTMLElement>(
+        "#jspsych-freeman-mousetracking-stimulus"
+      )!;
+      const left = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-left-btn"
+      )!;
 
       clickAt(startBtn, START.x, START.y);
 
@@ -140,11 +164,15 @@ describe("plugin-freeman-mousetracking", () => {
 
   describe("Response and core data", () => {
     const respond = (displayElement: HTMLElement, side: "left" | "right") => {
-      const startBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!;
+      const startBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-start-btn"
+      )!;
       clickAt(startBtn, START.x, START.y);
       const pos = side === "left" ? LEFT : RIGHT;
       const btn = displayElement.querySelector<HTMLButtonElement>(
-        side === "left" ? "#jspsych-fmt-left-btn" : "#jspsych-fmt-right-btn"
+        side === "left"
+          ? "#jspsych-freeman-mousetracking-left-btn"
+          : "#jspsych-freeman-mousetracking-right-btn"
       )!;
       clickAt(btn, pos.x, pos.y);
     };
@@ -213,8 +241,12 @@ describe("plugin-freeman-mousetracking", () => {
 
     it("rt is a positive number reflecting time from stimulus onset to click", async () => {
       const { expectFinished, getData, displayElement } = await startTimeline([base()]);
-      const startBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!;
-      const leftBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!;
+      const startBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-start-btn"
+      )!;
+      const leftBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-left-btn"
+      )!;
 
       clickAt(startBtn, START.x, START.y);
       jest.advanceTimersByTime(200);
@@ -230,9 +262,15 @@ describe("plugin-freeman-mousetracking", () => {
   describe("Trajectory data", () => {
     it("xs, ys, ts are non-empty arrays after a response with movement", async () => {
       const { expectFinished, getData, displayElement } = await startTimeline([base()]);
-      const startBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!;
-      const container = displayElement.querySelector<HTMLElement>("#jspsych-fmt-container")!;
-      const leftBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!;
+      const startBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-start-btn"
+      )!;
+      const container = displayElement.querySelector<HTMLElement>(
+        "#jspsych-freeman-mousetracking-container"
+      )!;
+      const leftBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-left-btn"
+      )!;
 
       clickAt(startBtn, START.x, START.y);
       moveTo(container, 300, 400);
@@ -249,9 +287,15 @@ describe("plugin-freeman-mousetracking", () => {
 
     it("ts values are non-negative and monotonically increasing", async () => {
       const { expectFinished, getData, displayElement } = await startTimeline([base()]);
-      const startBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!;
-      const container = displayElement.querySelector<HTMLElement>("#jspsych-fmt-container")!;
-      const leftBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!;
+      const startBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-start-btn"
+      )!;
+      const container = displayElement.querySelector<HTMLElement>(
+        "#jspsych-freeman-mousetracking-container"
+      )!;
+      const leftBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-left-btn"
+      )!;
 
       clickAt(startBtn, START.x, START.y);
       jest.advanceTimersByTime(50);
@@ -272,9 +316,15 @@ describe("plugin-freeman-mousetracking", () => {
       const { expectFinished, getData, displayElement } = await startTimeline([
         { ...base(), resample_trajectories: true, resample_steps: 101 },
       ]);
-      const startBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!;
-      const container = displayElement.querySelector<HTMLElement>("#jspsych-fmt-container")!;
-      const leftBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!;
+      const startBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-start-btn"
+      )!;
+      const container = displayElement.querySelector<HTMLElement>(
+        "#jspsych-freeman-mousetracking-container"
+      )!;
+      const leftBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-left-btn"
+      )!;
 
       clickAt(startBtn, START.x, START.y);
       moveTo(container, 300, 400);
@@ -291,8 +341,12 @@ describe("plugin-freeman-mousetracking", () => {
       const { expectFinished, getData, displayElement } = await startTimeline([
         { ...base(), resample_trajectories: false, compute_md: false, compute_auc: false },
       ]);
-      const startBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!;
-      const leftBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!;
+      const startBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-start-btn"
+      )!;
+      const leftBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-left-btn"
+      )!;
 
       clickAt(startBtn, START.x, START.y);
       clickAt(leftBtn, LEFT.x, LEFT.y);
@@ -311,9 +365,15 @@ describe("plugin-freeman-mousetracking", () => {
       const { expectFinished, getData, displayElement } = await startTimeline([
         { ...base(), ...overrides },
       ]);
-      const startBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!;
-      const container = displayElement.querySelector<HTMLElement>("#jspsych-fmt-container")!;
-      const leftBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!;
+      const startBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-start-btn"
+      )!;
+      const container = displayElement.querySelector<HTMLElement>(
+        "#jspsych-freeman-mousetracking-container"
+      )!;
+      const leftBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-left-btn"
+      )!;
 
       clickAt(startBtn, START.x, START.y);
       moveTo(container, 600, 450); // initial detour rightward
@@ -347,9 +407,15 @@ describe("plugin-freeman-mousetracking", () => {
 
     it("x_flips counts direction reversals correctly", async () => {
       const { expectFinished, getData, displayElement } = await startTimeline([base()]);
-      const startBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!;
-      const container = displayElement.querySelector<HTMLElement>("#jspsych-fmt-container")!;
-      const leftBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!;
+      const startBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-start-btn"
+      )!;
+      const container = displayElement.querySelector<HTMLElement>(
+        "#jspsych-freeman-mousetracking-container"
+      )!;
+      const leftBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-left-btn"
+      )!;
 
       // 100 ms apart, so the time-normalized path passes through each turning point.
       clickAt(startBtn, START.x, START.y); // x MT = 0
@@ -415,8 +481,12 @@ describe("plugin-freeman-mousetracking", () => {
 
     it("initiation_time is null when mouse never moves from start", async () => {
       const { expectFinished, getData, displayElement } = await startTimeline([base()]);
-      const startBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!;
-      const leftBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!;
+      const startBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-start-btn"
+      )!;
+      const leftBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-left-btn"
+      )!;
 
       // Click start then immediately click response — no mousemove events
       clickAt(startBtn, START.x, START.y);
@@ -428,9 +498,15 @@ describe("plugin-freeman-mousetracking", () => {
 
     it("initiation_time is a positive number when mouse moves after stimulus onset", async () => {
       const { expectFinished, getData, displayElement } = await startTimeline([base()]);
-      const startBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!;
-      const container = displayElement.querySelector<HTMLElement>("#jspsych-fmt-container")!;
-      const leftBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!;
+      const startBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-start-btn"
+      )!;
+      const container = displayElement.querySelector<HTMLElement>(
+        "#jspsych-freeman-mousetracking-container"
+      )!;
+      const leftBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-left-btn"
+      )!;
 
       clickAt(startBtn, START.x, START.y);
       jest.advanceTimersByTime(150);
@@ -449,8 +525,12 @@ describe("plugin-freeman-mousetracking", () => {
       const { expectFinished, getData, displayElement } = await startTimeline([
         { ...base(), response_deadline: 2000 },
       ]);
-      const startBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!;
-      const leftBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!;
+      const startBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-start-btn"
+      )!;
+      const leftBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-left-btn"
+      )!;
 
       clickAt(startBtn, START.x, START.y);
       jest.advanceTimersByTime(500);
@@ -464,8 +544,12 @@ describe("plugin-freeman-mousetracking", () => {
       const { expectFinished, getData, displayElement } = await startTimeline([
         { ...base(), response_deadline: 500 },
       ]);
-      const startBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!;
-      const leftBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!;
+      const startBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-start-btn"
+      )!;
+      const leftBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-left-btn"
+      )!;
 
       clickAt(startBtn, START.x, START.y);
       jest.advanceTimersByTime(600); // past deadline
@@ -479,8 +563,12 @@ describe("plugin-freeman-mousetracking", () => {
       const { expectFinished, displayElement } = await startTimeline([
         { ...base(), response_deadline: 300 },
       ]);
-      const startBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!;
-      const leftBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!;
+      const startBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-start-btn"
+      )!;
+      const leftBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-left-btn"
+      )!;
 
       clickAt(startBtn, START.x, START.y);
       jest.advanceTimersByTime(400);
@@ -503,8 +591,12 @@ describe("plugin-freeman-mousetracking", () => {
           warning_duration: 1000,
         },
       ]);
-      const startBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!;
-      const leftBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!;
+      const startBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-start-btn"
+      )!;
+      const leftBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-left-btn"
+      )!;
 
       clickAt(startBtn, START.x, START.y);
       jest.advanceTimersByTime(400);
@@ -525,8 +617,12 @@ describe("plugin-freeman-mousetracking", () => {
           response_deadline_message: "<p>TOO SLOW</p>",
         },
       ]);
-      const startBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!;
-      const leftBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!;
+      const startBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-start-btn"
+      )!;
+      const leftBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-left-btn"
+      )!;
 
       clickAt(startBtn, START.x, START.y);
       jest.advanceTimersByTime(400);
@@ -545,8 +641,12 @@ describe("plugin-freeman-mousetracking", () => {
           feedback_duration: 1000,
         },
       ]);
-      const startBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!;
-      const leftBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!;
+      const startBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-start-btn"
+      )!;
+      const leftBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-left-btn"
+      )!;
 
       clickAt(startBtn, START.x, START.y);
       clickAt(leftBtn, LEFT.x, LEFT.y);
@@ -570,8 +670,12 @@ describe("plugin-freeman-mousetracking", () => {
           feedback_duration: 500,
         },
       ]);
-      const startBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!;
-      const leftBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!;
+      const startBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-start-btn"
+      )!;
+      const leftBtn = displayElement.querySelector<HTMLButtonElement>(
+        "#jspsych-freeman-mousetracking-left-btn"
+      )!;
 
       clickAt(startBtn, START.x, START.y);
       jest.advanceTimersByTime(400);
@@ -867,7 +971,9 @@ describe("plugin-freeman-mousetracking", () => {
     it("by default the stimulus sits just above the start button, growing upward", async () => {
       const { displayElement } = await startTimeline([base()]);
       const { startBtn } = els(displayElement);
-      const stim = displayElement.querySelector<HTMLElement>("#jspsych-fmt-stimulus")!;
+      const stim = displayElement.querySelector<HTMLElement>(
+        "#jspsych-freeman-mousetracking-stimulus"
+      )!;
       const startTop = box(startBtn).top;
 
       expect(parseFloat(stim.style.left)).toBe(400);
@@ -881,7 +987,9 @@ describe("plugin-freeman-mousetracking", () => {
       const { displayElement } = await startTimeline([
         { ...base(), stimulus_position: [0, 0.75] }, // CSS (400, 300): canvas center
       ]);
-      const stim = displayElement.querySelector<HTMLElement>("#jspsych-fmt-stimulus")!;
+      const stim = displayElement.querySelector<HTMLElement>(
+        "#jspsych-freeman-mousetracking-stimulus"
+      )!;
 
       expect(parseFloat(stim.style.left)).toBe(400);
       expect(parseFloat(stim.style.top)).toBe(300);
@@ -898,7 +1006,9 @@ describe("plugin-freeman-mousetracking", () => {
 
     it("the prompt sits at the top of the canvas", async () => {
       const { displayElement } = await startTimeline([{ ...base(), prompt: "Which animal?" }]);
-      const prompt = displayElement.querySelector<HTMLElement>("#jspsych-fmt-prompt")!;
+      const prompt = displayElement.querySelector<HTMLElement>(
+        "#jspsych-freeman-mousetracking-prompt"
+      )!;
 
       expect(parseFloat(prompt.style.top)).toBeLessThan(100);
     });

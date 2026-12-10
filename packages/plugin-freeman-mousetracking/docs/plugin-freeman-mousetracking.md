@@ -14,7 +14,7 @@ In addition to the [parameters available in all plugins](https://www.jspsych.org
 
 ### Stimulus & choices
 
-| Parameter | Type | Default | Description |
+| Parameter | Type | Default Value | Description |
 | --- | --- | --- | --- |
 | stimulus | HTML string | *undefined* | The stimulus to display. Can be an image tag, text, or any HTML. Appears after the start button is clicked, by default just above the start button (see `stimulus_position`). Images inside HTML strings aren't preloaded automatically: list them in a [preload](https://www.jspsych.org/latest/plugins/preload/) trial. |
 | choices | array of HTML strings | *undefined* | Exactly two HTML strings, `[left, right]`, giving the content of each response button. |
@@ -28,7 +28,7 @@ In addition to the [parameters available in all plugins](https://www.jspsych.org
 
 ### Layout
 
-| Parameter | Type | Default | Description |
+| Parameter | Type | Default Value | Description |
 | --- | --- | --- | --- |
 | canvas_size | array [width, height] | `[800, 600]` | Pixel dimensions of the trial container. Defines the coordinate space — a 4:3 ratio gives the standard MouseTracker y-range of 0–1.5. |
 | canvas_background_color | string | `"white"` | CSS background color of the trial container. |
@@ -44,7 +44,7 @@ In addition to the [parameters available in all plugins](https://www.jspsych.org
 
 ### Recording
 
-| Parameter | Type | Default | Description |
+| Parameter | Type | Default Value | Description |
 | --- | --- | --- | --- |
 | hide_cursor | bool | `false` | If true, hides the cursor from start button click until the response is made. |
 | sampling_interval | int (ms) | `null` | How often the cursor position is recorded. When `null`, every `mousemove` event the browser delivers is recorded: often a higher rate, with non-uniform timestamps and no samples while the cursor is still. Set an interval to poll at a fixed rate instead, e.g. `14` (about 71 Hz) to match MouseTracker's 60–75 Hz. |
@@ -53,7 +53,7 @@ In addition to the [parameters available in all plugins](https://www.jspsych.org
 
 ### Deadlines
 
-| Parameter | Type | Default | Description |
+| Parameter | Type | Default Value | Description |
 | --- | --- | --- | --- |
 | initiation_deadline | int (ms) | `null` | Maximum time from stimulus onset to the first mouse movement. When null, no deadline is enforced. When exceeded, the trial continues until the participant responds, and `exceeded_initiation_deadline` is saved as `true`. Use it to encourage participants to start moving early, while they are still deciding. |
 | initiation_deadline_message | HTML string | `"<p style='color:red;...'>Please start moving the mouse earlier, even if you are not yet sure of your answer.</p>"` | Message displayed after the trial if the initiation deadline was exceeded (requires `show_warning: true`). |
@@ -62,7 +62,7 @@ In addition to the [parameters available in all plugins](https://www.jspsych.org
 
 ### Derived measures
 
-| Parameter | Type | Default | Description |
+| Parameter | Type | Default Value | Description |
 | --- | --- | --- | --- |
 | resample_trajectories | bool | `true` | If true, save the trajectory resampled to `resample_steps` evenly spaced time points as `xs_resampled` / `ys_resampled`. The resampling is always done internally when MD, AUC or flips are computed. |
 | resample_steps | int | `101` | Number of time steps in the resampled trajectory. The MouseTracker standard is 101. |
@@ -76,7 +76,7 @@ In addition to the [parameters available in all plugins](https://www.jspsych.org
 
 Post-trial screens appear in this order: deadline warnings, then error feedback, then general feedback.
 
-| Parameter | Type | Default | Description |
+| Parameter | Type | Default Value | Description |
 | --- | --- | --- | --- |
 | show_warning | bool | `true` | If true, show `initiation_deadline_message` and/or `response_deadline_message` after the trial when the corresponding deadline was exceeded. When both were exceeded, both messages appear on one screen. |
 | warning_duration | int (ms) | `2000` | How long to display the deadline warning screen. |

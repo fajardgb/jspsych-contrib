@@ -1,10 +1,25 @@
 cff-version: 1.2.0
-message: "If you use this software, please cite it as below."
+message: "If you use this plugin, please cite it and the MouseTracker paper it implements (Freeman & Ambady, 2010), as below."
 authors:
-- family-names: "Fajardo"
-  given-names: "Gabriel"
-contact:  # Contact person for this plugin
-- family-names: "Fajardo"
-  given-names: "Gabriel"
+  - family-names: "Fajardo"
+    given-names: "Gabriel"
+contact: # Contact person for this plugin
+  - family-names: "Fajardo"
+    given-names: "Gabriel"
 title: "jsPsychFreemanMousetracking"
 url: "https://github.com/jspsych/jspsych-contrib/tree/main/packages/plugin-freeman-mousetracking"
+references:
+  - type: article
+    authors:
+      - family-names: "Freeman"
+        given-names: "Jonathan B."
+      - family-names: "Ambady"
+        given-names: "Nalini"
+    title: "MouseTracker: Software for studying real-time mental processing using a computer mouse-tracking method"
+    journal: "Behavior Research Methods"
+    volume: 42
+    issue: "1"
+    start: 226
+    end: 241
+    year: 2010
+    doi: "10.3758/BRM.42.1.226"

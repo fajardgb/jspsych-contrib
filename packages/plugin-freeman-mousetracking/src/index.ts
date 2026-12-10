@@ -313,7 +313,8 @@ const info = <const>{
       type: ParameterType.STRING,
     },
   },
-  citations: "__CITATIONS__",
+  // prettier-ignore
+  citations: '__CITATIONS__',
 };
 
 type Info = typeof info;
@@ -455,12 +456,12 @@ function computeFlips(values: number[]): number {
 /**
  * **plugin-freeman-mousetracking**
  *
- * Mousetracking task a la Freeman & Ambady, 2010, Behavior Research Methods.
- * Records mouse trajectory in MouseTracker coordinates as participants move
+ * A two-choice mouse-tracking task following Freeman & Ambady (2010) that records cursor
+ * trajectories and computes MD, AUC, flips and initiation time. Participants move the mouse
  * from a start button to one of two response options.
  *
  * @author Gabriel Fajardo
- * @see {@link https://github.com/jspsych/jspsych-contrib/packages/plugin-freeman-mousetracking/README.md}}
+ * @see {@link https://github.com/jspsych/jspsych-contrib/blob/main/packages/plugin-freeman-mousetracking/docs/plugin-freeman-mousetracking.md}
  */
 class FreemanMousetrackingPlugin implements JsPsychPlugin<Info> {
   static info = info;
@@ -521,45 +522,45 @@ class FreemanMousetrackingPlugin implements JsPsychPlugin<Info> {
     const extraStyle = trial.button_style ?? "";
 
     const html = `
-      <div id="jspsych-fmt-container" style="
+      <div id="jspsych-freeman-mousetracking-container" style="
         position: relative;
         width: ${containerW}px;
         height: ${containerH}px;
         background-color: ${trial.canvas_background_color};
         margin: 0 auto;
       ">
-        <button id="jspsych-fmt-left-btn" class="${btnClass}"
+        <button id="jspsych-freeman-mousetracking-left-btn" class="${btnClass}"
           style="position:absolute;${placement(lCenter, "left:0;top:0;")}${sizeCss(
       rbSize
     )}${extraStyle}"
           disabled>
           ${leftChoice}
         </button>
-        <button id="jspsych-fmt-right-btn" class="${btnClass}"
+        <button id="jspsych-freeman-mousetracking-right-btn" class="${btnClass}"
           style="position:absolute;${placement(rCenter, "right:0;top:0;")}${sizeCss(
       rbSize
     )}${extraStyle}"
           disabled>
           ${rightChoice}
         </button>
-        <button id="jspsych-fmt-start-btn" class="${btnClass}"
+        <button id="jspsych-freeman-mousetracking-start-btn" class="${btnClass}"
           style="position:absolute;${placement(
             sCenter,
             "left:50%;bottom:0;transform:translateX(-50%);"
           )}${sizeCss(sbSize)}${extraStyle}">
           ${trial.start_button_label}
         </button>
-        <div id="jspsych-fmt-stimulus"
+        <div id="jspsych-freeman-mousetracking-stimulus"
           style="position:absolute;transform:${
             stimulusPos ? "translate(-50%, -50%)" : "translate(-50%, -100%)"
           };display:none;${trial.stimulus_style}">
           ${trial.stimulus}
         </div>
-        <div id="jspsych-fmt-message"
+        <div id="jspsych-freeman-mousetracking-message"
           style="position:absolute;transform:translate(-50%, -100%);text-align:center;"></div>
         ${
           trial.prompt
-            ? `<div id="jspsych-fmt-prompt" style="position:absolute;left:50%;top:10px;transform:translateX(-50%);text-align:center;">${trial.prompt}</div>`
+            ? `<div id="jspsych-freeman-mousetracking-prompt" style="position:absolute;left:50%;top:10px;transform:translateX(-50%);text-align:center;">${trial.prompt}</div>`
             : ""
         }
       </div>
@@ -567,12 +568,24 @@ class FreemanMousetrackingPlugin implements JsPsychPlugin<Info> {
 
     display_element.innerHTML = html;
 
-    const container = display_element.querySelector<HTMLElement>("#jspsych-fmt-container")!;
-    const startBtn = display_element.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!;
-    const leftBtn = display_element.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!;
-    const rightBtn = display_element.querySelector<HTMLButtonElement>("#jspsych-fmt-right-btn")!;
-    const stimDiv = display_element.querySelector<HTMLElement>("#jspsych-fmt-stimulus")!;
-    const messageDiv = display_element.querySelector<HTMLElement>("#jspsych-fmt-message")!;
+    const container = display_element.querySelector<HTMLElement>(
+      "#jspsych-freeman-mousetracking-container"
+    )!;
+    const startBtn = display_element.querySelector<HTMLButtonElement>(
+      "#jspsych-freeman-mousetracking-start-btn"
+    )!;
+    const leftBtn = display_element.querySelector<HTMLButtonElement>(
+      "#jspsych-freeman-mousetracking-left-btn"
+    )!;
+    const rightBtn = display_element.querySelector<HTMLButtonElement>(
+      "#jspsych-freeman-mousetracking-right-btn"
+    )!;
+    const stimDiv = display_element.querySelector<HTMLElement>(
+      "#jspsych-freeman-mousetracking-stimulus"
+    )!;
+    const messageDiv = display_element.querySelector<HTMLElement>(
+      "#jspsych-freeman-mousetracking-message"
+    )!;
 
     // Measure any button whose center depends on its rendered size.
     const containerRect = container.getBoundingClientRect();
@@ -811,7 +824,9 @@ class FreemanMousetrackingPlugin implements JsPsychPlugin<Info> {
       startBtn.style.display = "none";
 
       if (trial.hide_prompt_on_start) {
-        const promptEl = display_element.querySelector<HTMLElement>("#jspsych-fmt-prompt");
+        const promptEl = display_element.querySelector<HTMLElement>(
+          "#jspsych-freeman-mousetracking-prompt"
+        );
         if (promptEl) promptEl.style.display = "none";
       }
 
