@@ -1,4 +1,5 @@
 import { clickTarget, startTimeline } from "@jspsych/test-utils";
+import { initJsPsych } from "jspsych";
 
 import jsPsychFreemanMousetracking from ".";
 
@@ -20,6 +21,24 @@ const clickAt = (el: Element, x: number, y: number) =>
 
 const moveTo = (el: Element, x: number, y: number) =>
   el.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: x, clientY: y }));
+
+// The cursor entering an element (mouseenter doesn't bubble, so dispatch on the element itself).
+const enter = (el: Element, x: number, y: number) =>
+  el.dispatchEvent(new MouseEvent("mouseenter", { clientX: x, clientY: y }));
+
+// jsdom has no PointerEvent, so fake one with a pointerType property.
+const pointerDown = (el: Element, pointerType: string) => {
+  const evt = new MouseEvent("pointerdown", { bubbles: true });
+  Object.defineProperty(evt, "pointerType", { value: pointerType });
+  el.dispatchEvent(evt);
+};
+
+const els = (displayElement: HTMLElement) => ({
+  container: displayElement.querySelector<HTMLElement>("#jspsych-fmt-container")!,
+  startBtn: displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-start-btn")!,
+  leftBtn: displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!,
+  rightBtn: displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-right-btn")!,
+});
 
 const base = () => ({
   type: jsPsychFreemanMousetracking,
@@ -332,15 +351,60 @@ describe("plugin-freeman-mousetracking", () => {
       const container = displayElement.querySelector<HTMLElement>("#jspsych-fmt-container")!;
       const leftBtn = displayElement.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!;
 
+      // 100 ms apart, so the time-normalized path passes through each turning point.
       clickAt(startBtn, START.x, START.y); // x MT = 0
+      jest.advanceTimersByTime(100);
       moveTo(container, 600, 400); // x MT = +0.5  → right
+      jest.advanceTimersByTime(100);
       moveTo(container, 200, 300); // x MT = −0.5  → left  [flip 1]
+      jest.advanceTimersByTime(100);
       moveTo(container, 700, 100); // x MT = +0.75 → right [flip 2]
+      jest.advanceTimersByTime(100);
       moveTo(container, 0, 0); // x MT = −1    → left  [flip 3]
       clickAt(leftBtn, LEFT.x, LEFT.y);
 
       await expectFinished();
       expect(getData().values()[0].x_flips).toBe(3);
+    });
+
+    it("x_flips are counted on the time-normalized path, so millisecond jitter doesn't count", async () => {
+      const { expectFinished, getData, displayElement } = await startTimeline([base()]);
+      const { startBtn, container, rightBtn } = els(displayElement);
+
+      clickAt(startBtn, START.x, START.y);
+      jest.advanceTimersByTime(500);
+      moveTo(container, 600, 300); // steady rightward progress
+      jest.advanceTimersByTime(1);
+      moveTo(container, 596, 298); // 1-ms jitter back left…
+      jest.advanceTimersByTime(1);
+      moveTo(container, 600, 296); // …and right again (2 flips in the raw data)
+      jest.advanceTimersByTime(498);
+      moveTo(container, 800, 0);
+      clickAt(rightBtn, RIGHT.x, RIGHT.y);
+
+      await expectFinished();
+      expect(getData().values()[0].x_flips).toBe(0);
+    });
+
+    it("y_flips counts reversals along the y-axis", async () => {
+      const { expectFinished, getData, displayElement } = await startTimeline([base()]);
+      const { startBtn, container, leftBtn } = els(displayElement);
+
+      clickAt(startBtn, START.x, START.y); // y MT = 0
+      jest.advanceTimersByTime(100);
+      moveTo(container, 400, 300); // up    (y 0.75)
+      jest.advanceTimersByTime(100);
+      moveTo(container, 400, 500); // down  (y 0.25) [flip 1]
+      jest.advanceTimersByTime(100);
+      moveTo(container, 0, 0); //    up    (y 1.5)  [flip 2]
+      clickAt(leftBtn, LEFT.x, LEFT.y);
+
+      await expectFinished();
+      expect(getData().values()[0].y_flips).toBe(2);
+    });
+
+    it("y_flips is null when compute_y_flips is false", async () => {
+      expect((await withCurvedTrajectory({ compute_y_flips: false })).y_flips).toBeNull();
     });
 
     it("initiation_time is null when compute_initiation_time is false", async () => {
@@ -523,6 +587,568 @@ describe("plugin-freeman-mousetracking", () => {
       jest.advanceTimersByTime(500);
 
       expect(order).toEqual(["warning", "feedback"]);
+    });
+  });
+
+  // ── Group 8: MD / AUC definitions (MouseTracker / mousetrap) ──────────────
+
+  describe("MD and AUC follow MouseTracker definitions", () => {
+    // Moves from the start position up to the top edge, then across to a top corner.
+    // Samples land at t = 0, 50, 100, so resample step 50 (of 101) hits the corner exactly.
+    const runPath = async (side: "left" | "right", via: { x: number; y: number }) => {
+      const { expectFinished, getData, displayElement } = await startTimeline([base()]);
+      const { startBtn, container, leftBtn, rightBtn } = els(displayElement);
+      const end = side === "left" ? LEFT : RIGHT;
+
+      clickAt(startBtn, START.x, START.y);
+      jest.advanceTimersByTime(50);
+      moveTo(container, via.x, via.y);
+      jest.advanceTimersByTime(50);
+      moveTo(container, end.x, end.y);
+      clickAt(side === "left" ? leftBtn : rightBtn, end.x, end.y);
+
+      await expectFinished();
+      return getData().values()[0];
+    };
+
+    // Perpendicular distance from (0, 1.5) to the line from (0,0) to (±1, 1.5).
+    const CORNER_DEV = 1.5 / Math.sqrt(1 + 1.5 * 1.5);
+
+    it("right choice, path bowing toward the competitor: MD and AUC are positive", async () => {
+      const data = await runPath("right", { x: 400, y: 0 }); // via MT (0, 1.5)
+      expect(data.md).toBeCloseTo(CORNER_DEV, 5);
+      expect(data.auc).toBeCloseTo(0.75, 5); // geometric triangle area: 0.5 * 1 * 1.5
+    });
+
+    it("left choice, mirror-image path: MD and AUC equal the right-choice values", async () => {
+      const data = await runPath("left", { x: 400, y: 0 });
+      expect(data.md).toBeCloseTo(CORNER_DEV, 5);
+      expect(data.auc).toBeCloseTo(0.75, 5);
+    });
+
+    it("path bowing away from the competitor gives negative MD and AUC", async () => {
+      const data = await runPath("right", { x: 800, y: 600 }); // via MT (1, 0)
+      expect(data.md).toBeCloseTo(-CORNER_DEV, 5);
+      expect(data.auc).toBeCloseTo(-0.75, 5);
+    });
+  });
+
+  // ── Group 9: Tracking robustness ──────────────────────────────────────────
+
+  describe("Tracking robustness", () => {
+    it("keeps recording when the cursor leaves the canvas", async () => {
+      const { expectFinished, getData, displayElement } = await startTimeline([base()]);
+      const { startBtn, leftBtn } = els(displayElement);
+
+      clickAt(startBtn, START.x, START.y);
+      jest.advanceTimersByTime(20);
+      moveTo(document.body, -50, 300); // 50px left of the canvas
+      clickAt(leftBtn, LEFT.x, LEFT.y);
+
+      await expectFinished();
+      expect(getData().values()[0].xs).toContain(-1.125);
+    });
+
+    it("with a stimulus_onset delay, the first sample is where the cursor is at onset", async () => {
+      const { expectFinished, getData, displayElement } = await startTimeline([
+        { ...base(), stimulus_onset: 500 },
+      ]);
+      const { startBtn, container, leftBtn } = els(displayElement);
+
+      clickAt(startBtn, START.x, START.y);
+      moveTo(container, 380, 590); // drifts during the delay
+      jest.advanceTimersByTime(500);
+      clickAt(leftBtn, LEFT.x, LEFT.y);
+
+      await expectFinished();
+      const data = getData().values()[0];
+      expect(data.xs[0]).toBeCloseTo(-0.05, 10);
+      expect(data.ys[0]).toBeCloseTo(0.025, 10);
+      expect(data.ts[0]).toBe(0);
+    });
+
+    it("the trajectory ends at the response: last sample is at t = rt", async () => {
+      const { expectFinished, getData, displayElement } = await startTimeline([base()]);
+      const { startBtn, container, leftBtn } = els(displayElement);
+
+      clickAt(startBtn, START.x, START.y);
+      jest.advanceTimersByTime(50);
+      moveTo(container, 300, 400);
+      jest.advanceTimersByTime(70);
+      clickAt(leftBtn, LEFT.x, LEFT.y);
+
+      await expectFinished();
+      const data = getData().values()[0];
+      expect(data.rt).toBe(120);
+      expect(data.ts[data.ts.length - 1]).toBe(120);
+      expect(data.xs[data.xs.length - 1]).toBeCloseTo(-0.25, 10);
+      expect(data.ys[data.ys.length - 1]).toBeCloseTo(0.5, 10);
+    });
+
+    it("rt is rounded to a whole millisecond", async () => {
+      const { expectFinished, getData, displayElement } = await startTimeline([base()]);
+      const { startBtn, leftBtn } = els(displayElement);
+
+      clickAt(startBtn, START.x, START.y);
+      jest.advanceTimersByTime(120.6);
+      clickAt(leftBtn, LEFT.x, LEFT.y);
+
+      await expectFinished();
+      expect(Number.isInteger(getData().values()[0].rt)).toBe(true);
+    });
+
+    it("by default every mousemove event is recorded", async () => {
+      const { expectFinished, getData, displayElement } = await startTimeline([base()]);
+      const { startBtn, container, leftBtn } = els(displayElement);
+
+      clickAt(startBtn, START.x, START.y);
+      jest.advanceTimersByTime(5);
+      moveTo(container, 390, 590);
+      jest.advanceTimersByTime(3);
+      moveTo(container, 380, 580);
+      jest.advanceTimersByTime(2);
+      clickAt(leftBtn, LEFT.x, LEFT.y);
+
+      await expectFinished();
+      expect(getData().values()[0].ts).toEqual([0, 5, 8, 10]);
+    });
+
+    it("sampling_interval 14 polls the cursor at about MouseTracker's ~70 Hz", async () => {
+      const { expectFinished, getData, displayElement } = await startTimeline([
+        { ...base(), sampling_interval: 14 },
+      ]);
+      const { startBtn, container, leftBtn } = els(displayElement);
+
+      clickAt(startBtn, START.x, START.y);
+      moveTo(container, 300, 400);
+      jest.advanceTimersByTime(70);
+      clickAt(leftBtn, LEFT.x, LEFT.y);
+
+      await expectFinished();
+      expect(getData().values()[0].ts).toEqual([0, 14, 28, 42, 56, 70]);
+    });
+
+    it("polling mode records the cursor at the fixed sampling_interval", async () => {
+      const { expectFinished, getData, displayElement } = await startTimeline([
+        { ...base(), sampling_interval: 20 },
+      ]);
+      const { startBtn, container, leftBtn } = els(displayElement);
+
+      clickAt(startBtn, START.x, START.y);
+      moveTo(container, 300, 400);
+      jest.advanceTimersByTime(100);
+      clickAt(leftBtn, LEFT.x, LEFT.y);
+
+      await expectFinished();
+      expect(getData().values()[0].ts).toEqual([0, 20, 40, 60, 80, 100]);
+    });
+
+    it("records data in canvas space even when the start button is moved", async () => {
+      const { expectFinished, getData, displayElement } = await startTimeline([
+        { ...base(), start_button_position: [0, 0.5] }, // CSS (400, 400)
+      ]);
+      const { startBtn, leftBtn } = els(displayElement);
+
+      clickAt(startBtn, 400, 400);
+      clickAt(leftBtn, LEFT.x, LEFT.y);
+
+      await expectFinished();
+      const data = getData().values()[0];
+      expect(data.xs[0]).toBeCloseTo(0, 10);
+      expect(data.ys[0]).toBeCloseTo(0.5, 10);
+    });
+  });
+
+  // ── Group 10: Input device check ──────────────────────────────────────────
+
+  describe("Input device check", () => {
+    it("records the pointer type used to click start", async () => {
+      const { expectFinished, getData, displayElement } = await startTimeline([base()]);
+      const { startBtn, leftBtn } = els(displayElement);
+
+      pointerDown(startBtn, "mouse");
+      clickAt(startBtn, START.x, START.y);
+      clickAt(leftBtn, LEFT.x, LEFT.y);
+
+      await expectFinished();
+      expect(getData().values()[0].pointer_type).toBe("mouse");
+    });
+
+    it("pointer_type is null when the browser does not report one", async () => {
+      const { expectFinished, getData, displayElement } = await startTimeline([base()]);
+      const { startBtn, leftBtn } = els(displayElement);
+
+      clickAt(startBtn, START.x, START.y);
+      clickAt(leftBtn, LEFT.x, LEFT.y);
+
+      await expectFinished();
+      expect(getData().values()[0].pointer_type).toBeNull();
+    });
+
+    it("require_mouse: a touch on start shows the message and does not start the trial", async () => {
+      const { displayElement } = await startTimeline([
+        { ...base(), require_mouse: true, require_mouse_message: "<p>USE A MOUSE</p>" },
+      ]);
+      const { startBtn, leftBtn } = els(displayElement);
+
+      pointerDown(startBtn, "touch");
+      clickAt(startBtn, START.x, START.y);
+
+      expect(displayElement.innerHTML).toContain("USE A MOUSE");
+      expect(startBtn.style.display).not.toBe("none");
+      expect(leftBtn.disabled).toBe(true);
+    });
+
+    it("require_mouse: a mouse click starts the trial normally", async () => {
+      const { displayElement } = await startTimeline([{ ...base(), require_mouse: true }]);
+      const { startBtn, leftBtn } = els(displayElement);
+
+      pointerDown(startBtn, "mouse");
+      clickAt(startBtn, START.x, START.y);
+
+      expect(leftBtn.disabled).toBe(false);
+    });
+  });
+
+  // ── Group 11: Default layout ──────────────────────────────────────────────
+
+  describe("Default layout", () => {
+    // Buttons are centered on their left/top style values via translate(-50%, -50%).
+    const box = (el: HTMLElement) => {
+      const cx = parseFloat(el.style.left);
+      const cy = parseFloat(el.style.top);
+      const w = parseFloat(el.style.width);
+      const h = parseFloat(el.style.height);
+      return { left: cx - w / 2, right: cx + w / 2, top: cy - h / 2, bottom: cy + h / 2 };
+    };
+
+    it("all three buttons sit fully inside the 800×600 canvas", async () => {
+      const { displayElement } = await startTimeline([base()]);
+      const { startBtn, leftBtn, rightBtn } = els(displayElement);
+
+      for (const btn of [startBtn, leftBtn, rightBtn]) {
+        const b = box(btn);
+        expect(b.left).toBeGreaterThanOrEqual(0);
+        expect(b.right).toBeLessThanOrEqual(800);
+        expect(b.top).toBeGreaterThanOrEqual(0);
+        expect(b.bottom).toBeLessThanOrEqual(600);
+      }
+    });
+
+    it("response buttons sit flush in the top corners and start flush at the bottom", async () => {
+      const { displayElement } = await startTimeline([base()]);
+      const { startBtn, leftBtn, rightBtn } = els(displayElement);
+
+      expect(box(leftBtn)).toMatchObject({ left: 0, top: 0 });
+      expect(box(rightBtn)).toMatchObject({ right: 800, top: 0 });
+      expect(box(startBtn).bottom).toBe(600);
+      expect(parseFloat(startBtn.style.left)).toBe(400);
+    });
+
+    it("buttons cancel jspsych-btn's 0.75em margin so they sit exactly where placed", async () => {
+      const { displayElement } = await startTimeline([base()]);
+      const { startBtn, leftBtn, rightBtn } = els(displayElement);
+
+      for (const btn of [startBtn, leftBtn, rightBtn]) {
+        expect(btn.style.margin).toBe("0px");
+      }
+    });
+
+    it("an explicit position still sets the button's center", async () => {
+      const { displayElement } = await startTimeline([
+        { ...base(), left_choice_position: [-0.5, 1] },
+      ]);
+      const { leftBtn } = els(displayElement);
+
+      expect(parseFloat(leftBtn.style.left)).toBe(200);
+      expect(parseFloat(leftBtn.style.top)).toBe(200);
+    });
+
+    it("by default the stimulus sits just above the start button, growing upward", async () => {
+      const { displayElement } = await startTimeline([base()]);
+      const { startBtn } = els(displayElement);
+      const stim = displayElement.querySelector<HTMLElement>("#jspsych-fmt-stimulus")!;
+      const startTop = box(startBtn).top;
+
+      expect(parseFloat(stim.style.left)).toBe(400);
+      expect(stim.style.transform).toBe("translate(-50%, -100%)");
+      // The stimulus's bottom edge (its anchor) is at or a few pixels above the button's top edge.
+      expect(parseFloat(stim.style.top)).toBeLessThanOrEqual(startTop);
+      expect(parseFloat(stim.style.top)).toBeGreaterThanOrEqual(startTop - 12);
+    });
+
+    it("stimulus_position places the stimulus's center anywhere", async () => {
+      const { displayElement } = await startTimeline([
+        { ...base(), stimulus_position: [0, 0.75] }, // CSS (400, 300): canvas center
+      ]);
+      const stim = displayElement.querySelector<HTMLElement>("#jspsych-fmt-stimulus")!;
+
+      expect(parseFloat(stim.style.left)).toBe(400);
+      expect(parseFloat(stim.style.top)).toBe(300);
+      expect(stim.style.transform).toBe("translate(-50%, -50%)");
+    });
+
+    it("the default start button is small, to keep start positions close together", async () => {
+      const { displayElement } = await startTimeline([base()]);
+      const b = box(els(displayElement).startBtn);
+
+      expect(b.right - b.left).toBeLessThanOrEqual(64);
+      expect(b.bottom - b.top).toBeLessThanOrEqual(32);
+    });
+
+    it("the prompt sits at the top of the canvas", async () => {
+      const { displayElement } = await startTimeline([{ ...base(), prompt: "Which animal?" }]);
+      const prompt = displayElement.querySelector<HTMLElement>("#jspsych-fmt-prompt")!;
+
+      expect(parseFloat(prompt.style.top)).toBeLessThan(100);
+    });
+  });
+
+  // ── Group 12: Initiation deadline ─────────────────────────────────────────
+
+  describe("Initiation deadline", () => {
+    // Starts moving `moveAfter` ms after stimulus onset, then responds 300 ms later.
+    const runTrial = async (moveAfter: number, overrides = {}) => {
+      const timeline = await startTimeline([{ ...base(), initiation_deadline: 200, ...overrides }]);
+      const { startBtn, container, leftBtn } = els(timeline.displayElement);
+
+      clickAt(startBtn, START.x, START.y);
+      jest.advanceTimersByTime(moveAfter);
+      moveTo(container, 300, 400);
+      jest.advanceTimersByTime(300);
+      clickAt(leftBtn, LEFT.x, LEFT.y);
+      return timeline;
+    };
+
+    it("flags a trial whose movement starts after initiation_deadline", async () => {
+      const { expectFinished, getData } = await runTrial(300);
+      await expectFinished();
+      expect(getData().values()[0].exceeded_initiation_deadline).toBe(true);
+    });
+
+    it("does not flag a trial whose movement starts in time", async () => {
+      const { expectFinished, getData } = await runTrial(100);
+      await expectFinished();
+      expect(getData().values()[0].exceeded_initiation_deadline).toBe(false);
+    });
+
+    it("is false when no initiation_deadline is set", async () => {
+      const { expectFinished, getData } = await runTrial(300, { initiation_deadline: null });
+      await expectFinished();
+      expect(getData().values()[0].exceeded_initiation_deadline).toBe(false);
+    });
+
+    it("shows initiation_deadline_message after a late start", async () => {
+      const { displayElement } = await runTrial(300, {
+        show_warning: true,
+        initiation_deadline_message: "<p>START SOONER</p>",
+        warning_duration: 1000,
+      });
+
+      expect(displayElement.innerHTML).toContain("START SOONER");
+      jest.advanceTimersByTime(1000);
+    });
+
+    it("shows both warnings together when both deadlines are missed", async () => {
+      const { displayElement } = await runTrial(300, {
+        show_warning: true,
+        initiation_deadline_message: "<p>START SOONER</p>",
+        response_deadline: 400, // the response comes at 600 ms
+        response_deadline_message: "<p>TOO SLOW</p>",
+        warning_duration: 1000,
+      });
+
+      expect(displayElement.innerHTML).toContain("START SOONER");
+      expect(displayElement.innerHTML).toContain("TOO SLOW");
+      jest.advanceTimersByTime(1000);
+    });
+  });
+
+  // ── Group 13: Error feedback ──────────────────────────────────────────────
+
+  describe("Error feedback", () => {
+    const errorFeedback = {
+      correct_choice: "Cat",
+      show_error_feedback: true,
+      error_feedback_message: "<p>WRONG</p>",
+      error_feedback_duration: 1000,
+    };
+
+    it("shows error_feedback_message after a wrong answer", async () => {
+      const { displayElement } = await startTimeline([{ ...base(), ...errorFeedback }]);
+      const { startBtn, rightBtn } = els(displayElement);
+
+      clickAt(startBtn, START.x, START.y);
+      clickAt(rightBtn, RIGHT.x, RIGHT.y); // Dog: wrong
+
+      expect(displayElement.innerHTML).toContain("WRONG");
+      jest.advanceTimersByTime(1000);
+    });
+
+    it("shows nothing after a correct answer", async () => {
+      const { expectFinished, displayElement } = await startTimeline([
+        { ...base(), ...errorFeedback },
+      ]);
+      const { startBtn, leftBtn } = els(displayElement);
+
+      clickAt(startBtn, START.x, START.y);
+      clickAt(leftBtn, LEFT.x, LEFT.y); // Cat: correct
+
+      await expectFinished();
+      expect(displayElement.innerHTML).not.toContain("WRONG");
+    });
+  });
+
+  // ── Group 14: Hover responses ─────────────────────────────────────────────
+
+  describe("Hover responses", () => {
+    it("response_mode 'hover': entering a response button registers the response", async () => {
+      const { expectFinished, getData, displayElement } = await startTimeline([
+        { ...base(), response_mode: "hover" },
+      ]);
+      const { startBtn, container, rightBtn } = els(displayElement);
+
+      clickAt(startBtn, START.x, START.y);
+      jest.advanceTimersByTime(100);
+      moveTo(container, 700, 100);
+      jest.advanceTimersByTime(50);
+      enter(rightBtn, 760, 40);
+
+      await expectFinished();
+      const data = getData().values()[0];
+      expect(data.response).toBe("right");
+      expect(data.rt).toBe(150);
+      expect(data.xs[data.xs.length - 1]).toBeCloseTo(0.9, 10); // where the cursor entered
+    });
+
+    it("default 'click' mode: entering a button does not end the trial", async () => {
+      const { expectRunning, displayElement } = await startTimeline([base()]);
+      const { startBtn, rightBtn } = els(displayElement);
+
+      clickAt(startBtn, START.x, START.y);
+      enter(rightBtn, 760, 40);
+
+      await expectRunning();
+    });
+
+    it("records only one response when a click follows a hover", async () => {
+      const { expectFinished, getData, displayElement } = await startTimeline([
+        { ...base(), response_mode: "hover" },
+      ]);
+      const { startBtn, rightBtn } = els(displayElement);
+
+      clickAt(startBtn, START.x, START.y);
+      enter(rightBtn, 760, 40);
+      clickAt(rightBtn, 760, 40);
+
+      await expectFinished();
+      expect(getData().count()).toBe(1);
+    });
+  });
+
+  // ── Group 15: Marking a trial wrong on hover ──────────────────────────────
+
+  describe("Marking a trial wrong on hover", () => {
+    // Cat (left) is correct; the cursor passes over Dog (right), then clicks Cat.
+    const passOverWrongThenClickRight = async (overrides = {}) => {
+      const timeline = await startTimeline([{ ...base(), correct_choice: "Cat", ...overrides }]);
+      const { startBtn, leftBtn, rightBtn } = els(timeline.displayElement);
+
+      clickAt(startBtn, START.x, START.y);
+      jest.advanceTimersByTime(100);
+      enter(rightBtn, 760, 40);
+      jest.advanceTimersByTime(100);
+      clickAt(leftBtn, LEFT.x, LEFT.y);
+      await timeline.expectFinished();
+      return timeline.getData().values()[0];
+    };
+
+    it("mark_wrong_on_hover: passing over the wrong answer marks the trial wrong", async () => {
+      const data = await passOverWrongThenClickRight({ mark_wrong_on_hover: true });
+      expect(data.response).toBe("left");
+      expect(data.hovered_wrong_choice).toBe(true);
+      expect(data.correct).toBe(false);
+    });
+
+    it("by default the trial still counts as correct, but the hover is recorded", async () => {
+      const data = await passOverWrongThenClickRight();
+      expect(data.hovered_wrong_choice).toBe(true);
+      expect(data.correct).toBe(true);
+    });
+
+    it("mark_wrong_on_hover also triggers error feedback", async () => {
+      const { displayElement } = await startTimeline([
+        {
+          ...base(),
+          correct_choice: "Cat",
+          mark_wrong_on_hover: true,
+          show_error_feedback: true,
+          error_feedback_message: "<p>WRONG</p>",
+          error_feedback_duration: 1000,
+        },
+      ]);
+      const { startBtn, leftBtn, rightBtn } = els(displayElement);
+
+      clickAt(startBtn, START.x, START.y);
+      enter(rightBtn, 760, 40);
+      clickAt(leftBtn, LEFT.x, LEFT.y);
+
+      expect(displayElement.innerHTML).toContain("WRONG");
+      jest.advanceTimersByTime(1000);
+    });
+
+    it("hovered_wrong_choice is false when the cursor never entered the wrong answer", async () => {
+      const { expectFinished, getData, displayElement } = await startTimeline([
+        { ...base(), correct_choice: "Cat", mark_wrong_on_hover: true },
+      ]);
+      const { startBtn, leftBtn } = els(displayElement);
+
+      clickAt(startBtn, START.x, START.y);
+      enter(leftBtn, 40, 40); // the correct answer
+      clickAt(leftBtn, LEFT.x, LEFT.y);
+
+      await expectFinished();
+      const data = getData().values()[0];
+      expect(data.hovered_wrong_choice).toBe(false);
+      expect(data.correct).toBe(true);
+    });
+
+    it("hovering before stimulus onset doesn't count", async () => {
+      const { expectFinished, getData, displayElement } = await startTimeline([
+        { ...base(), correct_choice: "Cat", mark_wrong_on_hover: true, stimulus_onset: 500 },
+      ]);
+      const { startBtn, leftBtn, rightBtn } = els(displayElement);
+
+      clickAt(startBtn, START.x, START.y);
+      enter(rightBtn, 760, 40); // during the delay
+      jest.advanceTimersByTime(500);
+      clickAt(leftBtn, LEFT.x, LEFT.y);
+
+      await expectFinished();
+      expect(getData().values()[0].hovered_wrong_choice).toBe(false);
+    });
+
+    it("hovered_wrong_choice is null when correct_choice is not set", async () => {
+      const { expectFinished, getData, displayElement } = await startTimeline([base()]);
+      const { startBtn, leftBtn, rightBtn } = els(displayElement);
+
+      clickAt(startBtn, START.x, START.y);
+      enter(rightBtn, 760, 40);
+      clickAt(leftBtn, LEFT.x, LEFT.y);
+
+      await expectFinished();
+      expect(getData().values()[0].hovered_wrong_choice).toBeNull();
+    });
+  });
+
+  // ── Group 16: Two-choice only ─────────────────────────────────────────────
+
+  describe("Two-choice only", () => {
+    it("rejects a choices array that doesn't have exactly two options", async () => {
+      const jsPsych = initJsPsych();
+      await expect(jsPsych.run([{ ...base(), choices: ["A", "B", "C"] }])).rejects.toThrow(
+        /exactly two/
+      );
     });
   });
 });

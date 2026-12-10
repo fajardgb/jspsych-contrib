@@ -4,6 +4,7 @@
     <title>jsPsychFreemanMousetracking Example</title>
     <script src="https://unpkg.com/jspsych"></script>
     <script src="https://unpkg.com/@jspsych/plugin-html-button-response"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-preload"></script>
     <!-- Once this plugin package is published, you can load it from a CDN instead:
 <script src="https://unpkg.com/@jspsych-contrib/plugin-freeman-mousetracking"></script> -->
     <script src="../dist/index.browser.min.js"></script>
@@ -14,6 +15,7 @@
   <script>
     const jsPsych = initJsPsych({
       on_finish: function () {
+        jsPsych.data.get().localSave("csv", "demo.csv");
         jsPsych.data.displayData();
       },
     });
@@ -65,7 +67,14 @@
       choices: ["Begin"],
     };
 
+    // Stimuli given as HTML strings aren't preloaded automatically, so list the images here.
+    const preload = {
+      type: jsPsychPreload,
+      images: stimuli.map((s) => s.image),
+    };
+
     jsPsych.run([
+      preload,
       instructions,
       {
         timeline: [trial],

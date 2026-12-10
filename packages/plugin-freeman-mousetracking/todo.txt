@@ -1,5 +1,0 @@
-To do:
-
-- check they are using mouse
-- change image type from HTML? 
-- make sure example works for picture responses (not just words/buttons)

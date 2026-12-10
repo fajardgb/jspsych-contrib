@@ -2,7 +2,7 @@
 
 ## Overview
 
-Mousetracking task a la Freeman & Ambady, 2010, Behavior Research Methods
+Two-choice mouse-tracking task à la Freeman & Ambady (2010, *Behavior Research Methods*). Participants move the mouse from a start button at the bottom of the screen to one of two response options in the top corners; the plugin records the trajectory and computes maximum deviation (MD), area under the curve (AUC), x- and y-flips, and initiation time. It currently supports exactly two response options.
 
 ## Loading
 

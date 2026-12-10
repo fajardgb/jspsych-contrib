@@ -11,11 +11,22 @@ const info = <const>{
       type: ParameterType.HTML_STRING,
       default: undefined,
     },
-    /** Two-element array of HTML strings for the left and right response options. */
+    /** Two-element array of HTML strings for the left and right response options. The plugin currently supports exactly two choices. */
     choices: {
       type: ParameterType.HTML_STRING,
       array: true,
       default: undefined,
+    },
+    /** How a response is registered: "click" (clicking a response button) or "hover" (the cursor entering a response button). */
+    response_mode: {
+      type: ParameterType.SELECT,
+      options: ["click", "hover"],
+      default: "click",
+    },
+    /** If true and `correct_choice` is set, a trial is marked wrong (`correct: false`) when the cursor enters the wrong response button at any point, even if the participant then chooses the right one. */
+    mark_wrong_on_hover: {
+      type: ParameterType.BOOL,
+      default: false,
     },
     /** The value in choices that is the correct answer. Used to compute the `correct` data field. When null, `correct` is not computed. */
     correct_choice: {
@@ -32,7 +43,7 @@ const info = <const>{
       type: ParameterType.INT,
       default: 0,
     },
-    /** HTML string shown below the start button during the trial (e.g. task instructions). */
+    /** HTML string shown at the top center of the canvas, between the response buttons (e.g. task instructions). */
     prompt: {
       type: ParameterType.HTML_STRING,
       default: "",
@@ -42,7 +53,7 @@ const info = <const>{
       type: ParameterType.BOOL,
       default: true,
     },
-    /** Width and height of the trial container in pixels. Coordinates follow MouseTracker convention: origin at start button, x in [-1,1], y increasing upward, with y_max = 2*height/width. */
+    /** Width and height of the trial container in pixels. Coordinates follow MouseTracker's standard space: origin at the bottom center of the canvas, x from -1 (left edge) to 1 (right edge), y increasing upward to 2*height/width at the top edge. */
     canvas_size: {
       type: ParameterType.INT,
       array: true,
@@ -53,23 +64,25 @@ const info = <const>{
       type: ParameterType.STRING,
       default: "white",
     },
-    /** Position of the left response button in MouseTracker coordinates [x, y]. */
+    /** Center of the left response button in MouseTracker coordinates [x, y]. When null, the button sits flush in the upper-left corner of the canvas. */
     left_choice_position: {
-      type: ParameterType.FLOAT,
-      array: true,
-      default: [-1, 1.5],
+      type: ParameterType.COMPLEX,
+      default: null,
     },
-    /** Position of the right response button in MouseTracker coordinates [x, y]. */
+    /** Center of the right response button in MouseTracker coordinates [x, y]. When null, the button sits flush in the upper-right corner of the canvas. */
     right_choice_position: {
-      type: ParameterType.FLOAT,
-      array: true,
-      default: [1, 1.5],
+      type: ParameterType.COMPLEX,
+      default: null,
     },
-    /** Position of the start button in MouseTracker coordinates [x, y]. Also the position where the stimulus appears. */
+    /** Center of the start button in MouseTracker coordinates [x, y]. When null, the button sits flush at the bottom center of the canvas. */
     start_button_position: {
-      type: ParameterType.FLOAT,
-      array: true,
-      default: [0, 0],
+      type: ParameterType.COMPLEX,
+      default: null,
+    },
+    /** Center of the stimulus in MouseTracker coordinates [x, y]. When null, the stimulus sits just above the start button, growing upward. */
+    stimulus_position: {
+      type: ParameterType.COMPLEX,
+      default: null,
     },
     /** Label shown on the start button. */
     start_button_label: {
@@ -81,10 +94,10 @@ const info = <const>{
       type: ParameterType.COMPLEX,
       default: [150, 70],
     },
-    /** Width and height of the start button in pixels [width, height]. When null, button sizes to its content. */
+    /** Width and height of the start button in pixels [width, height]. Small by default, so where participants click (the trajectory's starting point) varies little between trials. When null, the button sizes to its content. */
     start_button_size: {
       type: ParameterType.COMPLEX,
-      default: [150, 70],
+      default: [64, 32],
     },
     /** Inline CSS string applied to the start and response buttons. Defaults to jsPsych button styling. */
     button_style: {
@@ -101,10 +114,20 @@ const info = <const>{
       type: ParameterType.BOOL,
       default: false,
     },
-    /** Polling interval in milliseconds for trajectory sampling. When null, uses mousemove events (maximum fidelity, non-uniform timestamps). */
+    /** Interval in milliseconds at which to poll the cursor position. When null (the default), every mousemove event the browser delivers is recorded: often a higher rate, with non-uniform timestamps and no samples while the cursor is still. Set 14 (about 71 Hz) to match MouseTracker's 60–75 Hz polling. */
     sampling_interval: {
       type: ParameterType.INT,
       default: null,
+    },
+    /** If true, a start click made with touch or a pen shows `require_mouse_message` instead of starting the trial. */
+    require_mouse: {
+      type: ParameterType.BOOL,
+      default: false,
+    },
+    /** HTML string shown above the start button when `require_mouse` is true and the participant is not using a mouse. */
+    require_mouse_message: {
+      type: ParameterType.HTML_STRING,
+      default: "<p>Please use a mouse to complete this task.</p>",
     },
     /** Maximum time in milliseconds from stimulus onset to response. When null, no deadline is enforced. */
     response_deadline: {
@@ -115,6 +138,17 @@ const info = <const>{
     response_deadline_message: {
       type: ParameterType.HTML_STRING,
       default: "<p style='color:red;font-size:18px;'>Too slow! Please respond more quickly.</p>",
+    },
+    /** Maximum time in milliseconds from stimulus onset to the first mouse movement. When null, no deadline is enforced. When exceeded, the trial continues, `exceeded_initiation_deadline` is saved as true, and `initiation_deadline_message` is shown after the trial (if `show_warning` is true). */
+    initiation_deadline: {
+      type: ParameterType.INT,
+      default: null,
+    },
+    /** HTML string shown as a warning when the initiation deadline is exceeded. */
+    initiation_deadline_message: {
+      type: ParameterType.HTML_STRING,
+      default:
+        "<p style='color:red;font-size:18px;'>Please start moving the mouse earlier, even if you are not yet sure of your answer.</p>",
     },
     /** If true, resample raw trajectory to `resample_steps` evenly-spaced time points. Required for MD and AUC computation. */
     resample_trajectories: {
@@ -136,8 +170,13 @@ const info = <const>{
       type: ParameterType.BOOL,
       default: true,
     },
-    /** If true, compute the number of directional reversals in x (x-flips). */
+    /** If true, compute the number of directional reversals in x (x-flips) on the time-normalized trajectory. */
     compute_x_flips: {
+      type: ParameterType.BOOL,
+      default: true,
+    },
+    /** If true, compute the number of directional reversals in y (y-flips) on the time-normalized trajectory. */
+    compute_y_flips: {
       type: ParameterType.BOOL,
       default: true,
     },
@@ -146,7 +185,7 @@ const info = <const>{
       type: ParameterType.BOOL,
       default: true,
     },
-    /** If true and response_deadline was exceeded, display `response_deadline_message` after the trial ends. */
+    /** If true, show `initiation_deadline_message` and/or `response_deadline_message` after the trial when the corresponding deadline was exceeded. */
     show_warning: {
       type: ParameterType.BOOL,
       default: true,
@@ -156,7 +195,22 @@ const info = <const>{
       type: ParameterType.INT,
       default: 2000,
     },
-    /** If true, display `feedback_message` after the trial (and after any warning). */
+    /** If true and `correct_choice` is set, display `error_feedback_message` after a wrong answer (after any warning). */
+    show_error_feedback: {
+      type: ParameterType.BOOL,
+      default: false,
+    },
+    /** HTML string shown after a wrong answer when `show_error_feedback` is true. */
+    error_feedback_message: {
+      type: ParameterType.HTML_STRING,
+      default: "<p style='color:red;font-size:20px;'>Incorrect</p>",
+    },
+    /** Duration in milliseconds to display the error feedback message. */
+    error_feedback_duration: {
+      type: ParameterType.INT,
+      default: 2000,
+    },
+    /** If true, display `feedback_message` after every trial (after any warning or error feedback). */
     show_feedback: {
       type: ParameterType.BOOL,
       default: false,
@@ -189,15 +243,19 @@ const info = <const>{
     right_choice: {
       type: ParameterType.STRING,
     },
-    /** True if the chosen response matches correct_choice. Null if correct_choice was not specified. */
+    /** True if the chosen response matches correct_choice (and, with mark_wrong_on_hover, the cursor never entered the wrong response button). Null if correct_choice was not specified. */
     correct: {
+      type: ParameterType.BOOL,
+    },
+    /** True if the cursor entered the wrong response button at any point after stimulus onset. Null if correct_choice was not specified. */
+    hovered_wrong_choice: {
       type: ParameterType.BOOL,
     },
     /** Milliseconds from stimulus onset to response click (reaction time). */
     rt: {
       type: ParameterType.INT,
     },
-    /** Raw x trajectory in MouseTracker coordinates, sampled from stimulus onset to response. */
+    /** Raw x trajectory in MouseTracker coordinates, sampled from stimulus onset to response. The last sample is the cursor position at the moment of the response. */
     xs: {
       type: ParameterType.FLOAT,
       array: true,
@@ -222,16 +280,20 @@ const info = <const>{
       type: ParameterType.FLOAT,
       array: true,
     },
-    /** Maximum deviation of trajectory from ideal straight-line path to response. Positive = deviation toward competitor. Null if compute_md is false. */
+    /** Maximum deviation: the largest perpendicular distance between the time-normalized trajectory and the straight line from its first to its last point, signed so that positive = toward the non-chosen option. Null if compute_md is false. */
     md: {
       type: ParameterType.FLOAT,
     },
-    /** Area under the curve relative to the ideal straight-line path. Positive = area toward competitor. Null if compute_auc is false. */
+    /** Area under the curve: the geometric area between the time-normalized trajectory and the straight line from its first to its last point. Area toward the non-chosen option counts as positive, area on the other side as negative. Null if compute_auc is false. */
     auc: {
       type: ParameterType.FLOAT,
     },
-    /** Number of directional reversals in x. Null if compute_x_flips is false. */
+    /** Number of directional reversals in x on the time-normalized trajectory. Null if compute_x_flips is false. */
     x_flips: {
+      type: ParameterType.INT,
+    },
+    /** Number of directional reversals in y on the time-normalized trajectory. Null if compute_y_flips is false. */
+    y_flips: {
       type: ParameterType.INT,
     },
     /** Milliseconds from stimulus onset to first detected mouse movement. Null if compute_initiation_time is false. */
@@ -242,6 +304,14 @@ const info = <const>{
     exceeded_response_deadline: {
       type: ParameterType.BOOL,
     },
+    /** True if the first mouse movement came after the initiation deadline (or the participant responded without moving after it). Always false when no deadline is set. */
+    exceeded_initiation_deadline: {
+      type: ParameterType.BOOL,
+    },
+    /** Input device used to click the start button, as the browser reports it: "mouse", "pen" or "touch". Null if the browser does not report it. */
+    pointer_type: {
+      type: ParameterType.STRING,
+    },
   },
   citations: "__CITATIONS__",
 };
@@ -249,42 +319,26 @@ const info = <const>{
 type Info = typeof info;
 
 // ---------------------------------------------------------------------------
-// Coordinate utilities
+// Coordinates
 // ---------------------------------------------------------------------------
 
-/**
- * Convert MouseTracker [x, y] coordinates to CSS pixel [left, top] within the container.
- * MouseTracker origin is at the start button position (bottom-center by default).
- * x ∈ [-1, 1], y ∈ [0, y_max] where y_max = 2 * height / width.
- * y increases upward; CSS top increases downward.
- */
-function mtToCss(
-  mtX: number,
-  mtY: number,
-  containerW: number,
-  containerH: number
-): { left: number; top: number } {
-  const unit = containerW / 2;
-  const left = (mtX + 1) * unit;
-  const top = containerH - mtY * unit;
-  return { left, top };
-}
+/** A point in MouseTracker's standard space. */
+type Point = { x: number; y: number };
+
+/** A point in CSS pixels, relative to the canvas's top-left corner. */
+type CssPoint = { left: number; top: number };
 
 /**
- * Convert CSS pixel position (relative to container top-left) to MouseTracker coordinates.
- * The origin is placed at the start button's CSS position.
+ * Converts between MouseTracker's standard space and canvas pixels.
+ * The origin is the canvas's bottom center; x runs from -1 (left edge) to 1 (right edge);
+ * y increases upward, reaching 2 * height / width at the top edge (1.5 for a 4:3 canvas).
  */
-function cssToMt(
-  cssX: number,
-  cssY: number,
-  containerW: number,
-  originCssLeft: number,
-  originCssTop: number
-): { x: number; y: number } {
-  const unit = containerW / 2;
-  const x = (cssX - originCssLeft) / unit;
-  const y = (originCssTop - cssY) / unit;
-  return { x, y };
+function makeSpace(width: number, height: number) {
+  const unit = width / 2;
+  return {
+    toCss: (p: Point): CssPoint => ({ left: (p.x + 1) * unit, top: height - p.y * unit }),
+    toMt: (c: CssPoint): Point => ({ x: c.left / unit - 1, y: (height - c.top) / unit }),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -329,61 +383,63 @@ function resampleTrajectory(
 }
 
 /**
- * Compute signed maximum deviation from the straight line between start (0,0) and endpoint.
- * Positive = deviation toward competitor (opposite side in x from response).
+ * The straight line from a trajectory's first point to its last (MouseTracker's "idealized
+ * trajectory"), and which side of it the non-chosen option is on.
  */
-function computeMD(xs: number[], ys: number[], endX: number, endY: number): number {
-  if (xs.length < 2) return 0;
-  // Direction vector of ideal path from (0,0) to (endX, endY)
-  const len = Math.sqrt(endX * endX + endY * endY);
-  if (len === 0) return 0;
-  const dx = endX / len;
-  const dy = endY / len;
+function idealLine(xs: number[], ys: number[], competitor: Point) {
+  const x0 = xs[0];
+  const y0 = ys[0];
+  const dx = xs[xs.length - 1] - x0;
+  const dy = ys[ys.length - 1] - y0;
+  const length = Math.hypot(dx, dy);
+  // The sign of a cross product says which side of the line a point is on.
+  const side = Math.sign(dx * (competitor.y - y0) - dy * (competitor.x - x0)) || 1;
+  /** Signed perpendicular distance from the line: positive = toward the competitor. */
+  const deviation = (x: number, y: number) => (side * (dx * (y - y0) - dy * (x - x0))) / length;
+  return { length, side, deviation };
+}
 
-  let maxDev = 0;
+/** Maximum deviation (MD): the deviation from the straight line that is largest in size, with its sign. */
+function computeMD(xs: number[], ys: number[], competitor: Point): number {
+  if (xs.length < 2) return 0;
+  const line = idealLine(xs, ys, competitor);
+  if (line.length === 0) return 0;
+
+  let md = 0;
   for (let i = 0; i < xs.length; i++) {
-    // Perpendicular distance from point to line (signed: positive toward left competitor when going right)
-    // Cross product: (point - start) × direction
-    const cross = xs[i] * dy - ys[i] * dx;
-    // Sign: negative cross means deviation toward left (competitor when response is right)
-    // We negate so positive = toward competitor
-    const signed = -cross;
-    if (Math.abs(signed) > Math.abs(maxDev)) maxDev = signed;
+    const d = line.deviation(xs[i], ys[i]);
+    if (Math.abs(d) > Math.abs(md)) md = d;
   }
-  return maxDev;
+  return md;
 }
 
 /**
- * Compute signed area under the curve relative to the straight line from (0,0) to endpoint.
- * Uses the trapezoidal rule on the perpendicular deviations.
- * Positive = area toward competitor.
+ * Area under the curve (AUC): the geometric area between the trajectory and the straight line,
+ * from the shoelace formula on the polygon the trajectory closes with that line. Area on the
+ * competitor's side counts as positive, area on the other side as negative.
  */
-function computeAUC(xs: number[], ys: number[], endX: number, endY: number): number {
-  if (xs.length < 2) return 0;
-  const len = Math.sqrt(endX * endX + endY * endY);
-  if (len === 0) return 0;
-  const dx = endX / len;
-  const dy = endY / len;
+function computeAUC(xs: number[], ys: number[], competitor: Point): number {
+  if (xs.length < 3) return 0;
+  const line = idealLine(xs, ys, competitor);
+  if (line.length === 0) return 0;
 
-  // Compute signed deviation at each point
-  const devs = xs.map((x, i) => -(x * dy - ys[i] * dx));
-
-  // Trapezoidal integration over normalized time [0, 1]
-  let area = 0;
-  const step = 1 / (xs.length - 1);
-  for (let i = 0; i < devs.length - 1; i++) {
-    area += ((devs[i] + devs[i + 1]) / 2) * step;
+  let twiceArea = 0;
+  for (let i = 0; i < xs.length; i++) {
+    const j = (i + 1) % xs.length; // the last point joins back to the first along the line
+    twiceArea += xs[i] * ys[j] - xs[j] * ys[i];
   }
-  return area;
+  // The polygon runs clockwise (negative area) when the path lies on the side where the
+  // cross product is positive, so flip the sign, then orient it toward the competitor.
+  return (-twiceArea / 2) * line.side;
 }
 
-/** Count directional reversals in x (sign changes in consecutive differences, ignoring zeros). */
-function computeXFlips(xs: number[]): number {
-  if (xs.length < 3) return 0;
+/** Count directional reversals along one axis (sign changes in consecutive differences, ignoring zeros). */
+function computeFlips(values: number[]): number {
+  if (values.length < 3) return 0;
   let flips = 0;
   let lastDir = 0;
-  for (let i = 1; i < xs.length; i++) {
-    const dir = Math.sign(xs[i] - xs[i - 1]);
+  for (let i = 1; i < values.length; i++) {
+    const dir = Math.sign(values[i] - values[i - 1]);
     if (dir !== 0) {
       if (lastDir !== 0 && dir !== lastDir) flips++;
       lastDir = dir;
@@ -412,7 +468,16 @@ class FreemanMousetrackingPlugin implements JsPsychPlugin<Info> {
   constructor(private jsPsych: JsPsych) {}
 
   trial(display_element: HTMLElement, trial: TrialType<Info>) {
+    if (!Array.isArray(trial.choices) || trial.choices.length !== 2) {
+      throw new Error(
+        `plugin-freeman-mousetracking supports exactly two choices, but "choices" has ${
+          Array.isArray(trial.choices) ? trial.choices.length : 0
+        }.`
+      );
+    }
+
     const [containerW, containerH] = trial.canvas_size as [number, number];
+    const space = makeSpace(containerW, containerH);
 
     // Resolve left/right assignment (respecting randomization)
     let leftChoice = (trial.choices as string[])[0];
@@ -421,27 +486,39 @@ class FreemanMousetrackingPlugin implements JsPsychPlugin<Info> {
       [leftChoice, rightChoice] = [rightChoice, leftChoice];
     }
 
-    // Convert positions to CSS px
-    const [sbMtX, sbMtY] = trial.start_button_position as [number, number];
-    const sbCss = mtToCss(sbMtX, sbMtY, containerW, containerH);
+    const rbSize = trial.response_button_size as [number, number] | null;
+    const sbSize = trial.start_button_size as [number, number] | null;
 
-    const [lMtX, lMtY] = trial.left_choice_position as [number, number];
-    const lCss = mtToCss(lMtX, lMtY, containerW, containerH);
+    // Button centers in canvas pixels. A null position means "flush": in a top corner for the
+    // response buttons, at the bottom center for the start button. Flush buttons that size to
+    // their content are placed with CSS anchors and measured after rendering.
+    const centerFrom = (pos: number[] | null): CssPoint | null =>
+      pos ? space.toCss({ x: pos[0], y: pos[1] }) : null;
+    let lCenter =
+      centerFrom(trial.left_choice_position as number[] | null) ??
+      (rbSize ? { left: rbSize[0] / 2, top: rbSize[1] / 2 } : null);
+    let rCenter =
+      centerFrom(trial.right_choice_position as number[] | null) ??
+      (rbSize ? { left: containerW - rbSize[0] / 2, top: rbSize[1] / 2 } : null);
+    let sCenter =
+      centerFrom(trial.start_button_position as number[] | null) ??
+      (sbSize ? { left: containerW / 2, top: containerH - sbSize[1] / 2 } : null);
 
-    const [rMtX, rMtY] = trial.right_choice_position as [number, number];
-    const rCss = mtToCss(rMtX, rMtY, containerW, containerH);
+    // margin:0 cancels jspsych-btn's 0.75em margin, which would shift absolutely placed buttons.
+    const stimulusPos = trial.stimulus_position as number[] | null;
+
+    const placement = (center: CssPoint | null, flushCss: string) =>
+      "margin:0;" +
+      (center
+        ? `left:${center.left}px;top:${center.top}px;transform:translate(-50%,-50%);`
+        : flushCss);
+    // padding:0 lets a label fit inside a small fixed-size button.
+    const sizeCss = (size: [number, number] | null) =>
+      size ? `width:${size[0]}px;height:${size[1]}px;padding:0;` : "";
 
     // jsPsych default button class
     const btnClass = "jspsych-btn";
     const extraStyle = trial.button_style ?? "";
-
-    const rbSize = trial.response_button_size as [number, number] | null;
-    const sbSize = trial.start_button_size as [number, number] | null;
-    const rbSizeStyle = rbSize ? `width:${rbSize[0]}px;height:${rbSize[1]}px;` : "";
-    const sbSizeStyle = sbSize ? `width:${sbSize[0]}px;height:${sbSize[1]}px;` : "";
-    // Position prompt just below the start button; fall back to 20px if size is auto.
-    const sbHalfH = sbSize ? sbSize[1] / 2 : 20;
-    const promptTop = sbCss.top + sbHalfH + 8;
 
     const html = `
       <div id="jspsych-fmt-container" style="
@@ -451,39 +528,38 @@ class FreemanMousetrackingPlugin implements JsPsychPlugin<Info> {
         background-color: ${trial.canvas_background_color};
         margin: 0 auto;
       ">
-        <button id="jspsych-fmt-left-btn"
-          class="${btnClass}"
-          style="position:absolute;transform:translate(-50%,-50%);left:${lCss.left}px;top:${
-      lCss.top
-    }px;${rbSizeStyle}${extraStyle}"
+        <button id="jspsych-fmt-left-btn" class="${btnClass}"
+          style="position:absolute;${placement(lCenter, "left:0;top:0;")}${sizeCss(
+      rbSize
+    )}${extraStyle}"
           disabled>
           ${leftChoice}
         </button>
-        <button id="jspsych-fmt-right-btn"
-          class="${btnClass}"
-          style="position:absolute;transform:translate(-50%,-50%);left:${rCss.left}px;top:${
-      rCss.top
-    }px;${rbSizeStyle}${extraStyle}"
+        <button id="jspsych-fmt-right-btn" class="${btnClass}"
+          style="position:absolute;${placement(rCenter, "right:0;top:0;")}${sizeCss(
+      rbSize
+    )}${extraStyle}"
           disabled>
           ${rightChoice}
         </button>
-        <button id="jspsych-fmt-start-btn"
-          class="${btnClass}"
-          style="position:absolute;transform:translate(-50%,-50%);left:${sbCss.left}px;top:${
-      sbCss.top
-    }px;${sbSizeStyle}${extraStyle}">
+        <button id="jspsych-fmt-start-btn" class="${btnClass}"
+          style="position:absolute;${placement(
+            sCenter,
+            "left:50%;bottom:0;transform:translateX(-50%);"
+          )}${sizeCss(sbSize)}${extraStyle}">
           ${trial.start_button_label}
         </button>
-        <div id="jspsych-fmt-stimulus" style="
-          position:absolute; transform:translate(-50%,-50%);
-          left:${sbCss.left}px; top:${sbCss.top}px;
-          display:none; ${trial.stimulus_style}
-        ">
+        <div id="jspsych-fmt-stimulus"
+          style="position:absolute;transform:${
+            stimulusPos ? "translate(-50%, -50%)" : "translate(-50%, -100%)"
+          };display:none;${trial.stimulus_style}">
           ${trial.stimulus}
         </div>
+        <div id="jspsych-fmt-message"
+          style="position:absolute;transform:translate(-50%, -100%);text-align:center;"></div>
         ${
           trial.prompt
-            ? `<div id="jspsych-fmt-prompt" style="position:absolute;transform:translate(-50%,0);left:${sbCss.left}px;top:${promptTop}px;text-align:center;">${trial.prompt}</div>`
+            ? `<div id="jspsych-fmt-prompt" style="position:absolute;left:50%;top:10px;transform:translateX(-50%);text-align:center;">${trial.prompt}</div>`
             : ""
         }
       </div>
@@ -496,65 +572,85 @@ class FreemanMousetrackingPlugin implements JsPsychPlugin<Info> {
     const leftBtn = display_element.querySelector<HTMLButtonElement>("#jspsych-fmt-left-btn")!;
     const rightBtn = display_element.querySelector<HTMLButtonElement>("#jspsych-fmt-right-btn")!;
     const stimDiv = display_element.querySelector<HTMLElement>("#jspsych-fmt-stimulus")!;
+    const messageDiv = display_element.querySelector<HTMLElement>("#jspsych-fmt-message")!;
+
+    // Measure any button whose center depends on its rendered size.
+    const containerRect = container.getBoundingClientRect();
+    const centerOf = (el: HTMLElement): CssPoint => {
+      const r = el.getBoundingClientRect();
+      return {
+        left: r.left - containerRect.left + r.width / 2,
+        top: r.top - containerRect.top + r.height / 2,
+      };
+    };
+    if (!lCenter) lCenter = centerOf(leftBtn);
+    if (!rCenter) rCenter = centerOf(rightBtn);
+    if (!sCenter) sCenter = centerOf(startBtn);
+    const sbHalfH = sbSize ? sbSize[1] / 2 : startBtn.getBoundingClientRect().height / 2;
+
+    const startTopEdge = sCenter.top - sbHalfH;
+    if (stimulusPos) {
+      // Centered on the requested position.
+      const c = space.toCss({ x: stimulusPos[0], y: stimulusPos[1] });
+      stimDiv.style.left = `${c.left}px`;
+      stimDiv.style.top = `${c.top}px`;
+    } else {
+      // Bottom-center anchored just above the start button, so it grows upward.
+      stimDiv.style.left = `${sCenter.left}px`;
+      stimDiv.style.top = `${startTopEdge - 8}px`;
+    }
+    // Messages (e.g. require_mouse) appear just above the start button.
+    messageDiv.style.left = `${sCenter.left}px`;
+    messageDiv.style.top = `${startTopEdge - 8}px`;
+
+    // Response button centers in MouseTracker space, used to sign MD and AUC.
+    const leftMt = space.toMt(lCenter);
+    const rightMt = space.toMt(rCenter);
 
     // Trajectory state
     const xs: number[] = [];
     const ys: number[] = [];
     const ts: number[] = [];
+    const polling = trial.sampling_interval !== null;
     let stimOnsetTime: number | null = null;
     let trackingActive = false;
     let deadlineExceeded = false;
+    let pointerType: string | null = null;
+    const entered = { left: false, right: false }; // response buttons the cursor has entered
+    let lastKnown: CssPoint | null = null; // latest cursor position, in canvas pixels
     let pollTimer: ReturnType<typeof setInterval> | null = null;
-    let deadlineTimer: ReturnType<typeof setTimeout> | null = null;
-    let pollMoveListener: ((e: MouseEvent) => void) | null = null;
+    let deadlineTimer: number | null = null;
 
-    // Origin for coordinate conversion: CSS position of start button
-    const originLeft = sbCss.left;
-    const originTop = sbCss.top;
+    const cursorPos = (e: MouseEvent): CssPoint => {
+      const rect = container.getBoundingClientRect();
+      return { left: e.clientX - rect.left, top: e.clientY - rect.top };
+    };
 
-    const recordPoint = (cssX: number, cssY: number) => {
-      if (!trackingActive || stimOnsetTime === null) return;
-      const t = performance.now() - stimOnsetTime;
-      const mt = cssToMt(cssX, cssY, containerW, originLeft, originTop);
-      xs.push(mt.x);
-      ys.push(mt.y);
+    const sinceOnset = () => performance.now() - stimOnsetTime!;
+
+    const record = (pos: CssPoint, t: number) => {
+      const p = space.toMt(pos);
+      xs.push(p.x);
+      ys.push(p.y);
       ts.push(t);
     };
 
-    const getContainerPos = (e: MouseEvent) => {
-      const rect = container.getBoundingClientRect();
-      return { cssX: e.clientX - rect.left, cssY: e.clientY - rect.top };
-    };
-
-    // mousemove handler
+    // Listens on the whole document, so samples keep coming when the cursor leaves the canvas.
     const onMouseMove = (e: MouseEvent) => {
-      if (!trackingActive) return;
-      const { cssX, cssY } = getContainerPos(e);
-      recordPoint(cssX, cssY);
+      lastKnown = cursorPos(e);
+      if (trackingActive && !polling) record(lastKnown, sinceOnset());
     };
 
-    const beginTracking = (e: MouseEvent) => {
-      if (trial.sampling_interval !== null) {
-        // Polling mode: track last known cursor position via a named listener we can remove later
-        let lastCssX = sbCss.left;
-        let lastCssY = sbCss.top;
-        pollMoveListener = (ev: MouseEvent) => {
-          const pos = getContainerPos(ev);
-          lastCssX = pos.cssX;
-          lastCssY = pos.cssY;
-        };
-        container.addEventListener("mousemove", pollMoveListener);
-        pollTimer = setInterval(() => {
-          if (trackingActive) recordPoint(lastCssX, lastCssY);
-        }, trial.sampling_interval as number);
-      } else {
-        container.addEventListener("mousemove", onMouseMove);
-      }
+    const beginTracking = () => {
+      stimOnsetTime = performance.now();
       trackingActive = true;
-
-      // Record initial position at t=0
-      const { cssX, cssY } = getContainerPos(e);
-      recordPoint(cssX, cssY);
+      record(lastKnown!, 0);
+      if (polling) {
+        pollTimer = setInterval(
+          () => record(lastKnown!, sinceOnset()),
+          trial.sampling_interval as number
+        );
+      }
     };
 
     const endTracking = () => {
@@ -567,28 +663,31 @@ class FreemanMousetrackingPlugin implements JsPsychPlugin<Info> {
         clearTimeout(deadlineTimer);
         deadlineTimer = null;
       }
-      container.removeEventListener("mousemove", onMouseMove);
-      if (pollMoveListener !== null) {
-        container.removeEventListener("mousemove", pollMoveListener);
-        pollMoveListener = null;
-      }
+      document.removeEventListener("mousemove", onMouseMove);
       if (trial.hide_cursor) {
         container.style.cursor = "";
       }
     };
 
     const finalize = (response: "left" | "right") => {
-      const rt = stimOnsetTime !== null ? performance.now() - stimOnsetTime : null;
+      // Only the first response counts (e.g. a click after a hover response).
+      if (!trackingActive) return;
+
+      // End the trajectory at the response.
+      const t = sinceOnset();
+      if (lastKnown && t > ts[ts.length - 1]) record(lastKnown, t);
+      const rt = Math.round(t);
       endTracking();
 
-      // Determine endpoint in MT coords for MD/AUC
-      const endMt =
-        response === "left"
-          ? { x: lMtX - sbMtX, y: lMtY - sbMtY }
-          : { x: rMtX - sbMtX, y: rMtY - sbMtY };
+      const competitor = response === "left" ? rightMt : leftMt;
 
       // Resample if needed
-      const needsResample = trial.resample_trajectories || trial.compute_md || trial.compute_auc;
+      const needsResample =
+        trial.resample_trajectories ||
+        trial.compute_md ||
+        trial.compute_auc ||
+        trial.compute_x_flips ||
+        trial.compute_y_flips;
 
       let xsR: number[] | null = null;
       let ysR: number[] | null = null;
@@ -598,26 +697,36 @@ class FreemanMousetrackingPlugin implements JsPsychPlugin<Info> {
         ysR = resampled.ys;
       }
 
-      // Derived measures
-      const md = trial.compute_md && xsR ? computeMD(xsR, ysR!, endMt.x, endMt.y) : null;
-      const auc = trial.compute_auc && xsR ? computeAUC(xsR, ysR!, endMt.x, endMt.y) : null;
-      const xFlips = trial.compute_x_flips ? computeXFlips(xs) : null;
-      let initiationTime: number | null = null;
-      if (trial.compute_initiation_time && xs.length > 1) {
-        const startX = xs[0];
-        const startY = ys[0];
-        for (let i = 1; i < xs.length; i++) {
-          if (xs[i] !== startX || ys[i] !== startY) {
-            initiationTime = ts[i];
-            break;
-          }
+      // Derived measures, on the time-normalized trajectory as in MouseTracker
+      const md = trial.compute_md && xsR ? computeMD(xsR, ysR!, competitor) : null;
+      const auc = trial.compute_auc && xsR ? computeAUC(xsR, ysR!, competitor) : null;
+      const xFlips = trial.compute_x_flips && xsR ? computeFlips(xsR) : null;
+      const yFlips = trial.compute_y_flips && ysR ? computeFlips(ysR) : null;
+
+      // First movement away from the starting position, in ms from stimulus onset.
+      let firstMoveTime: number | null = null;
+      for (let i = 1; i < xs.length; i++) {
+        if (xs[i] !== xs[0] || ys[i] !== ys[0]) {
+          firstMoveTime = ts[i];
+          break;
         }
       }
+      const initiationTime = trial.compute_initiation_time ? firstMoveTime : null;
+      // A participant who responds without ever moving also started too late.
+      const initiationExceeded =
+        trial.initiation_deadline !== null &&
+        (firstMoveTime ?? t) > (trial.initiation_deadline as number);
 
-      const correct =
-        trial.correct_choice !== null
-          ? (response === "left" ? leftChoice : rightChoice) === trial.correct_choice
-          : null;
+      const hasCorrect = trial.correct_choice !== null;
+      // Whether the cursor entered a response button showing a wrong answer.
+      const hoveredWrong = hasCorrect
+        ? (entered.left && leftChoice !== trial.correct_choice) ||
+          (entered.right && rightChoice !== trial.correct_choice)
+        : null;
+      const correct = hasCorrect
+        ? (response === "left" ? leftChoice : rightChoice) === trial.correct_choice &&
+          !(trial.mark_wrong_on_hover && hoveredWrong)
+        : null;
 
       const trial_data = {
         response,
@@ -625,6 +734,7 @@ class FreemanMousetrackingPlugin implements JsPsychPlugin<Info> {
         left_choice: leftChoice,
         right_choice: rightChoice,
         correct,
+        hovered_wrong_choice: hoveredWrong,
         rt,
         xs,
         ys,
@@ -634,18 +744,35 @@ class FreemanMousetrackingPlugin implements JsPsychPlugin<Info> {
         md,
         auc,
         x_flips: xFlips,
+        y_flips: yFlips,
         initiation_time: initiationTime,
         exceeded_response_deadline: deadlineExceeded,
+        exceeded_initiation_deadline: initiationExceeded,
+        pointer_type: pointerType,
+      };
+
+      const wait = (ms: number) =>
+        new Promise<void>((resolve) => this.jsPsych.pluginAPI.setTimeout(resolve, ms));
+
+      // Shows one post-trial screen (centered in the canvas area) for `ms` milliseconds.
+      const showScreen = (html: string, ms: number) => {
+        display_element.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:${containerW}px;height:${containerH}px;margin:0 auto;">${html}</div>`;
+        return wait(ms);
       };
 
       const showPostTrial = async () => {
-        if (deadlineExceeded && trial.show_warning) {
-          display_element.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;width:${containerW}px;height:${containerH}px;margin:0 auto;">${trial.response_deadline_message}</div>`;
-          await new Promise<void>((r) => setTimeout(r, trial.warning_duration as number));
+        const warnings = [
+          initiationExceeded ? trial.initiation_deadline_message : null,
+          deadlineExceeded ? trial.response_deadline_message : null,
+        ].filter((w) => w !== null);
+        if (trial.show_warning && warnings.length > 0) {
+          await showScreen(warnings.join(""), trial.warning_duration as number);
+        }
+        if (trial.show_error_feedback && correct === false) {
+          await showScreen(trial.error_feedback_message, trial.error_feedback_duration as number);
         }
         if (trial.show_feedback && trial.feedback_message) {
-          display_element.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;width:${containerW}px;height:${containerH}px;margin:0 auto;">${trial.feedback_message}</div>`;
-          await new Promise<void>((r) => setTimeout(r, trial.feedback_duration as number));
+          await showScreen(trial.feedback_message, trial.feedback_duration as number);
         }
         this.jsPsych.finishTrial(trial_data);
       };
@@ -653,8 +780,34 @@ class FreemanMousetrackingPlugin implements JsPsychPlugin<Info> {
       showPostTrial();
     };
 
+    const startDeadlineTimer = () => {
+      if (trial.response_deadline !== null) {
+        // The trial keeps going past the deadline; the flag is saved and a warning shown after.
+        deadlineTimer = this.jsPsych.pluginAPI.setTimeout(() => {
+          deadlineExceeded = true;
+        }, trial.response_deadline as number);
+      }
+    };
+
+    const showStimulus = () => {
+      stimDiv.style.display = "";
+      leftBtn.disabled = false;
+      rightBtn.disabled = false;
+      beginTracking();
+      startDeadlineTimer();
+    };
+
+    startBtn.addEventListener("pointerdown", (e: PointerEvent) => {
+      pointerType = e.pointerType || null;
+    });
+
     // Start button click
     startBtn.addEventListener("click", (e: MouseEvent) => {
+      if (trial.require_mouse && pointerType !== null && pointerType !== "mouse") {
+        messageDiv.innerHTML = trial.require_mouse_message;
+        return;
+      }
+      messageDiv.innerHTML = "";
       startBtn.style.display = "none";
 
       if (trial.hide_prompt_on_start) {
@@ -666,39 +819,32 @@ class FreemanMousetrackingPlugin implements JsPsychPlugin<Info> {
         container.style.cursor = "none";
       }
 
+      // Follow the cursor from the click on, so the first sample is wherever it is at onset.
+      lastKnown = cursorPos(e);
+      document.addEventListener("mousemove", onMouseMove);
+
       if ((trial.stimulus_onset as number) > 0) {
-        // Enable buttons and show stimulus after delay
-        setTimeout(() => {
-          stimDiv.style.display = "";
-          leftBtn.disabled = false;
-          rightBtn.disabled = false;
-          stimOnsetTime = performance.now();
-          beginTracking(e);
-          startDeadlineTimer();
-        }, trial.stimulus_onset as number);
+        this.jsPsych.pluginAPI.setTimeout(showStimulus, trial.stimulus_onset as number);
       } else {
-        stimDiv.style.display = "";
-        leftBtn.disabled = false;
-        rightBtn.disabled = false;
-        stimOnsetTime = performance.now();
-        beginTracking(e);
-        startDeadlineTimer();
+        showStimulus();
       }
     });
 
-    const startDeadlineTimer = () => {
-      if (trial.response_deadline !== null) {
-        deadlineTimer = setTimeout(() => {
-          deadlineExceeded = true;
-          // Let the trial finish naturally on next response click,
-          // but force-finalize if no response yet — treat as null response.
-          // Per spec: trial keeps going, flag is set, warning shown after.
-        }, trial.response_deadline as number);
-      }
-    };
-
     leftBtn.addEventListener("click", () => finalize("left"));
     rightBtn.addEventListener("click", () => finalize("right"));
+
+    // Note which response buttons the cursor enters after stimulus onset. In "hover" mode,
+    // entering a button is also the response, registered where the cursor entered it.
+    const onEnter = (side: "left" | "right") => (e: MouseEvent) => {
+      if (!trackingActive) return;
+      entered[side] = true;
+      if (trial.response_mode === "hover") {
+        lastKnown = cursorPos(e);
+        finalize(side);
+      }
+    };
+    leftBtn.addEventListener("mouseenter", onEnter("left"));
+    rightBtn.addEventListener("mouseenter", onEnter("right"));
   }
 }
 
