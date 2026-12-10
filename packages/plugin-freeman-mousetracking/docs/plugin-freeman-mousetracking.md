@@ -124,7 +124,27 @@ These follow the definitions in Freeman & Ambady (2010) and, where the paper lea
 - **MD (maximum deviation).** The perpendicular distance from the idealized line that is largest in size, keeping its sign. If a trajectory's largest deviation is away from the non-chosen option, MD is negative. The paper doesn't specify this case, so the plugin follows mousetrap's `MAD`.
 - **AUC (area under the curve).** The geometric area between the trajectory and the idealized line. Area on the competitor's side adds and area on the other side subtracts.
 - **x-flips and y-flips.** The number of reversals in the direction of movement along each axis.
-- **Initiation time.** Time from stimulus onset to the first sample whose position differs from the first sample.
+- **Initiation time.** Time from stimulus onset to the first sample whose position differs from the first sample. mousetrap's `initiation_time` is defined differently (see below).
+
+## Analyzing with mousetrap
+
+The data imports directly into the [mousetrap](https://cran.r-project.org/package=mousetrap) R package. Save the data as CSV (e.g. `jsPsych.data.get().localSave("csv", "data.csv")`), then:
+
+```r
+library(mousetrap)
+
+d <- read.csv("data.csv")
+d <- d[d$trial_type == "plugin-freeman-mousetracking", ]
+
+# Labels are matched against the start of column names, so "xs$" picks xs and not xs_resampled.
+m <- mt_import_mousetrap(d, xpos_label = "xs$", ypos_label = "ys$", timestamps_label = "ts$")
+m <- mt_time_normalize(m) # 101 steps, as in the plugin
+m <- mt_measures(m, use = "tn_trajectories")
+```
+
+`MAD`, `AUC`, `xpos_flips` and `ypos_flips` in `m$measures` equal the plugin's `md`, `auc`, `x_flips` and `y_flips`, and `m$tn_trajectories` equals `xs_resampled` and `ys_resampled` (checked with mousetrap 3.2.3). With the default layout the signs agree too, for both left and right choices.
+
+For initiation time, use the plugin's `initiation_time`. mousetrap reports the time of the last sample *before* the cursor leaves its starting point. With the default `sampling_interval: null` there are no samples while the cursor is still, so mousetrap's value is usually 0. With a fixed `sampling_interval`, it is one interval earlier than the plugin's.
 
 ## Differences from MouseTracker
 
