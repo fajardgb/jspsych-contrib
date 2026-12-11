@@ -1004,13 +1004,44 @@ describe("plugin-freeman-mousetracking", () => {
       expect(b.bottom - b.top).toBeLessThanOrEqual(32);
     });
 
-    it("the prompt sits at the top of the canvas", async () => {
+    it("by default the prompt sits just below the start button", async () => {
       const { displayElement } = await startTimeline([{ ...base(), prompt: "Which animal?" }]);
       const prompt = displayElement.querySelector<HTMLElement>(
         "#jspsych-freeman-mousetracking-prompt"
       )!;
+      const startBottom = box(els(displayElement).startBtn).bottom; // 600: flush with the canvas
 
-      expect(parseFloat(prompt.style.top)).toBeLessThan(100);
+      expect(parseFloat(prompt.style.left)).toBe(400);
+      expect(prompt.style.transform).toBe("translate(-50%, 0)");
+      // The prompt's top edge (its anchor) is a few pixels below the button's bottom edge.
+      expect(parseFloat(prompt.style.top)).toBeGreaterThanOrEqual(startBottom);
+      expect(parseFloat(prompt.style.top)).toBeLessThanOrEqual(startBottom + 12);
+    });
+
+    it("the default prompt follows a moved start button", async () => {
+      const { displayElement } = await startTimeline([
+        { ...base(), prompt: "Which animal?", start_button_position: [0.5, 0.5] }, // CSS (600, 400)
+      ]);
+      const prompt = displayElement.querySelector<HTMLElement>(
+        "#jspsych-freeman-mousetracking-prompt"
+      )!;
+
+      expect(parseFloat(prompt.style.left)).toBe(600);
+      expect(parseFloat(prompt.style.top)).toBeGreaterThanOrEqual(416); // button bottom edge
+      expect(parseFloat(prompt.style.top)).toBeLessThanOrEqual(428);
+    });
+
+    it("prompt_position places the prompt's center anywhere", async () => {
+      const { displayElement } = await startTimeline([
+        { ...base(), prompt: "Which animal?", prompt_position: [0, 1.4] }, // CSS (400, 40)
+      ]);
+      const prompt = displayElement.querySelector<HTMLElement>(
+        "#jspsych-freeman-mousetracking-prompt"
+      )!;
+
+      expect(parseFloat(prompt.style.left)).toBe(400);
+      expect(parseFloat(prompt.style.top)).toBe(40);
+      expect(prompt.style.transform).toBe("translate(-50%, -50%)");
     });
   });
 

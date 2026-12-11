@@ -6,7 +6,7 @@ Two-choice mouse-tracking task following Freeman & Ambady (2010, *Behavior Resea
 
 **Coordinate system.** All positions and recorded trajectory data use MouseTracker's standard space. The origin (0, 0) is the bottom center of the canvas; x runs from −1 at the left edge to +1 at the right edge; y increases upward, reaching 2 × height / width at the top edge (1.5 for the default 800×600 canvas). The cursor keeps being recorded when it leaves the canvas, so values can fall outside these ranges.
 
-**Layout.** By default the two response buttons sit flush in the top corners of the canvas and a small start button sits flush at the bottom center, all fully inside the canvas. When the start button is clicked, the stimulus appears just above it, growing upward (set `stimulus_position` to place it elsewhere). The prompt sits at the top center, between the response buttons.
+**Layout.** By default the two response buttons sit flush in the top corners of the canvas and a small start button sits flush at the bottom center, all fully inside the canvas. When the start button is clicked, the stimulus appears just above it, growing upward (set `stimulus_position` to place it elsewhere). The prompt sits just below the start button (set `prompt_position` to place it elsewhere). With the start button flush at the bottom, that puts the prompt just below the canvas.
 
 ## Parameters
 
@@ -23,7 +23,7 @@ In addition to the [parameters available in all plugins](https://www.jspsych.org
 | response_mode | `"click"` or `"hover"` | `"click"` | How a response is registered. `"click"`: the participant clicks a response button. `"hover"`: the response registers as soon as the cursor enters a response button. |
 | mark_wrong_on_hover | bool | `false` | If true and `correct_choice` is set, a trial counts as wrong (`correct: false`) whenever the cursor enters the wrong response button, even if the participant then picks the right one. Useful with click responses when touching the wrong option should count as an error. Whether the cursor entered the wrong button is always recorded in `hovered_wrong_choice`. |
 | stimulus_onset | int (ms) | `0` | Delay between start button click and stimulus appearance. Response buttons are disabled during this window. |
-| prompt | HTML string | `""` | Optional HTML shown at the top center of the canvas, between the response buttons (e.g., task instructions). Hidden when empty. |
+| prompt | HTML string | `""` | Optional HTML shown just below the start button (e.g., task instructions; see `prompt_position`). Hidden when empty. |
 | hide_prompt_on_start | bool | `true` | If true, hides the prompt when the start button is clicked. |
 
 ### Layout
@@ -36,6 +36,7 @@ In addition to the [parameters available in all plugins](https://www.jspsych.org
 | right_choice_position | array [x, y] | `null` | Center of the right response button in MouseTracker coordinates. When `null`, the button sits flush in the upper-right corner of the canvas. |
 | start_button_position | array [x, y] | `null` | Center of the start button in MouseTracker coordinates. When `null`, the button sits flush at the bottom center of the canvas. |
 | stimulus_position | array [x, y] | `null` | Center of the stimulus in MouseTracker coordinates, anywhere on the canvas. When `null`, the stimulus sits just above the start button, growing upward. |
+| prompt_position | array [x, y] | `null` | Center of the prompt in MouseTracker coordinates. When `null`, the prompt sits just below the start button. |
 | start_button_label | string | `"Start"` | Label shown on the start button. |
 | response_button_size | array [width, height] | `[150, 70]` | Pixel dimensions of the response buttons. When `null`, the buttons size to their content. |
 | start_button_size | array [width, height] | `[64, 32]` | Pixel dimensions of the start button. Kept small so that where participants click, which is where their trajectory starts, varies little between trials (see [Differences from MouseTracker](#differences-from-mousetracker)). Enlarge it if you use a longer label. When `null`, the button sizes to its content. |
@@ -299,6 +300,18 @@ const trial = {
 };
 ```
 
+The prompt can be moved the same way, e.g. to the top center between the response buttons:
+
+```javascript
+const trial = {
+  type: jsPsychFreemanMousetracking,
+  stimulus: "<img src='face.jpg'>",
+  choices: ["Male", "Female"],
+  prompt: "<p>Male or female?</p>",
+  prompt_position: [0, 1.45], // top center of a 4:3 canvas
+};
+```
+
 ### Running in fullscreen
 
 MouseTracker runs full screen. To get closer to that, put the task in fullscreen with jsPsych's [fullscreen plugin](https://www.jspsych.org/latest/plugins/fullscreen/) and size the canvas to the screen, keeping a 4:3 ratio:
@@ -391,8 +404,6 @@ const trial = {
   randomize_choice_order: true,
 };
 ```
-
-See `examples/image-choices.html` for a full version.
 
 ### Requiring a mouse
 

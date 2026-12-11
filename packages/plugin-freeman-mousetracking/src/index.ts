@@ -43,7 +43,7 @@ const info = <const>{
       type: ParameterType.INT,
       default: 0,
     },
-    /** HTML string shown at the top center of the canvas, between the response buttons (e.g. task instructions). */
+    /** HTML string shown just below the start button (e.g. task instructions). Set `prompt_position` to place it elsewhere. */
     prompt: {
       type: ParameterType.HTML_STRING,
       default: "",
@@ -81,6 +81,11 @@ const info = <const>{
     },
     /** Center of the stimulus in MouseTracker coordinates [x, y]. When null, the stimulus sits just above the start button, growing upward. */
     stimulus_position: {
+      type: ParameterType.COMPLEX,
+      default: null,
+    },
+    /** Center of the prompt in MouseTracker coordinates [x, y]. When null, the prompt sits just below the start button. */
+    prompt_position: {
       type: ParameterType.COMPLEX,
       default: null,
     },
@@ -507,6 +512,7 @@ class FreemanMousetrackingPlugin implements JsPsychPlugin<Info> {
 
     // margin:0 cancels jspsych-btn's 0.75em margin, which would shift absolutely placed buttons.
     const stimulusPos = trial.stimulus_position as number[] | null;
+    const promptPos = trial.prompt_position as number[] | null;
 
     const placement = (center: CssPoint | null, flushCss: string) =>
       "margin:0;" +
@@ -560,7 +566,9 @@ class FreemanMousetrackingPlugin implements JsPsychPlugin<Info> {
           style="position:absolute;transform:translate(-50%, -100%);text-align:center;"></div>
         ${
           trial.prompt
-            ? `<div id="jspsych-freeman-mousetracking-prompt" style="position:absolute;left:50%;top:10px;transform:translateX(-50%);text-align:center;">${trial.prompt}</div>`
+            ? `<div id="jspsych-freeman-mousetracking-prompt" style="position:absolute;transform:${
+                promptPos ? "translate(-50%, -50%)" : "translate(-50%, 0)"
+              };text-align:center;">${trial.prompt}</div>`
             : ""
         }
       </div>
@@ -611,6 +619,19 @@ class FreemanMousetrackingPlugin implements JsPsychPlugin<Info> {
       // Bottom-center anchored just above the start button, so it grows upward.
       stimDiv.style.left = `${sCenter.left}px`;
       stimDiv.style.top = `${startTopEdge - 8}px`;
+    }
+    const promptDiv = display_element.querySelector<HTMLElement>(
+      "#jspsych-freeman-mousetracking-prompt"
+    );
+    if (promptDiv && promptPos) {
+      // Centered on the requested position.
+      const c = space.toCss({ x: promptPos[0], y: promptPos[1] });
+      promptDiv.style.left = `${c.left}px`;
+      promptDiv.style.top = `${c.top}px`;
+    } else if (promptDiv) {
+      // Top-center anchored just below the start button.
+      promptDiv.style.left = `${sCenter.left}px`;
+      promptDiv.style.top = `${sCenter.top + sbHalfH + 8}px`;
     }
     // Messages (e.g. require_mouse) appear just above the start button.
     messageDiv.style.left = `${sCenter.left}px`;
